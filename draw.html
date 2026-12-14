@@ -4223,7 +4223,7 @@ class BoardLink extends BaseLink {
     if(this._destroyed)return;
     this._dropParts(conn);
     const candidate=this._candidates.get(conn);if(candidate){this._removeCandidate(candidate,false);this._status(this.connected?'connected':'ready','연결 요청이 닫혔습니다.');if(this.pending)invoke(this.callbacks.onRequest,this.pending);}
-    if(this._active===conn){this._active=null;this._status('disconnected','출제자 아이패드 연결이 끊어졌습니다. 다시 연결해 주세요.');invoke(this.callbacks.onDisconnected);}
+    if(this._active===conn){this._active=null;this._status(this._id&&!this._peer?.disconnected?'ready':'disconnected','출제자 아이패드 연결이 끊어졌습니다. QR 코드로 다시 연결해 주세요.');invoke(this.callbacks.onDisconnected);}
     const audience=this._audiences.get(conn.peer);if(audience?.conn===conn){this._audiences.delete(conn.peer);invoke(this.callbacks.onAudienceDisconnected,this._publicPeer(audience));}
   }
   approve() { return this._queue[0]?this._approveRecord(this._queue[0]):false; }
@@ -4793,7 +4793,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;'
 const STORE = 'gureo-classroom.v1';
 const DRAWING_STORE = 'gureo-drawing.v1';
 const WORD_STORE = 'gureo-private-words.v1';
-const LINK_VERSION = '20261214-2';
+const LINK_VERSION = '20261214-3';
 const CONNECTION_HELP = '컴퓨터와 아이패드에서 이 HTTPS 사이트를 열고 인터넷에 연결해 주세요. 연결이 끊기면 인터넷 상태를 확인한 뒤 다시 시도할 수 있습니다.';
 const RELAY_NOTICE = '연결 서버는 그림·점수·제출 답안을 잠시 전달합니다. 제시어 자체는 아이패드에만 보관합니다.';
 const hash = new URLSearchParams(location.hash.slice(1));
