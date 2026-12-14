@@ -145,8 +145,10 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: 0
 .segment:hover { color: #435f88; }
 .segment.active, .segment[aria-pressed="true"], .segment[aria-selected="true"] { background: white; color: #365887; box-shadow: 0 2px 5px rgb(20 42 78 / 7%); }
 .score-list { display: flex; flex-direction: column; gap: 9px; max-height: 470px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d5e0f0 transparent; padding: 1px; }
-.add-team-button { width: 100%; justify-content: flex-start; gap: 8px; margin: -5px 0 14px; padding: 10px 12px; color: #3764d5; border-color: #d9e4fb; background: #f6f9ff; }
-.add-team-button .team-count { margin-left: auto; color: #7e91ae; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.roster-quick-form { margin: -3px 0 0; }
+.roster-quick-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0 5px; margin: 3px 0 11px; }
+.roster-quick-meta .team-count { margin-right: auto; color: #7e91ae; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.roster-quick-meta .btn { min-height: 44px; padding: 8px; color: #637fa6; font-size: 12px; }
 .score-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 70px; padding: 11px 10px; border: 1px solid #e9eef5; border-radius: 11px; background: #fcfdff; }
 .score-rank { display: grid; place-items: center; min-width: 19px; height: 28px; color: #9ba9bd; font-size: 13px; font-weight: 700; }
 .team-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--team-color, var(--blue)); flex: 0 0 auto; }
@@ -156,7 +158,9 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: 0
 .score-value small { margin-left: 3px; color: #99a7bb; font-size: 12px; font-weight: 500; }
 .score-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-left: auto; }
 .score-actions .btn, .score-actions button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 10px; border: 0; border-radius: 8px; background: #f0f4fa; color: #6882ac; font-size: 17px; font-weight: 700; }
-.score-actions .btn.primary, .score-actions button:last-child { color: #4c73c7; background: #e9f0ff; box-shadow: none; }
+.score-actions .btn.primary, .score-actions button[data-delta]:not([data-delta^="-"]) { color: #4c73c7; background: #e9f0ff; box-shadow: none; }
+#board-scores .score-actions { width: 100%; gap: 6px; margin-top: 2px; }
+#board-scores .roster-delete-button { margin-left: auto; }
 .round-history { display: flex; flex-direction: column; gap: 9px; max-height: 185px; overflow-y: auto; padding-top: 15px; margin-top: 19px; border-top: 1px solid var(--line); color: #9aa9bd; font-size: 12px; scrollbar-width: thin; }
 .round-history h3 { font-size: 14px; color: #7f94b1; margin-bottom: 3px; }
 .round-history strong { color: #6883a8; font-weight: 650; }
@@ -262,6 +266,43 @@ select, .select { appearance: none; padding-right: 36px; background-image: url("
 .participant-row .input, .participant-row input, .participant-row select { flex: 1; min-width: 0; }
 .participant-row > strong, .participant-row > span:not(.team-dot) { flex: 1; color: #6d87a9; font-size: 15px; }
 .participant-row .btn { flex: 0 0 auto; }
+.roster-input-row { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.roster-input-row > .input, .roster-input-row > input { flex: 1 1 0; min-width: 0; }
+.roster-input-row > .btn { flex: 0 0 auto; min-height: 48px; padding: 10px 12px; }
+.roster-quick-form > .field-label { margin: 0 0 7px; }
+.roster-quick-form #quick-roster-team-field { margin: 11px 0 0; }
+.roster-quick-form #quick-roster-team-field > select { margin-top: 6px; }
+.roster-section { margin: 0 0 22px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.roster-section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.roster-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 12px; }
+.roster-section-heading h3 { margin: 0; color: #456387; font-size: 18px; }
+.roster-section-heading > span, .roster-section-heading small { color: #7e91ac; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.roster-inline-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 12px 0; padding: 14px; border: 1px solid #e0e8f5; border-radius: 12px; background: #f8faff; }
+.roster-inline-form > .field-label { margin: 0; }
+.roster-inline-form > .field-label > .input { margin-top: 6px; }
+.roster-inline-form .help-text { margin-top: 0; color: #7d91ad; }
+.roster-edit-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; padding: 10px 0; border-bottom: 1px solid #edf1f7; }
+.roster-edit-row:last-child { border-bottom: 0; }
+.roster-edit-row > .input, .roster-edit-row > input { flex: 1 1 165px; min-width: 0; }
+.roster-edit-row > select { flex: 1 1 145px; width: auto; max-width: 210px; }
+.roster-edit-row > .btn { flex: 0 0 auto; }
+.roster-delete-button, .score-actions .roster-delete-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; gap: 6px; min-width: 64px; min-height: 44px; padding: 10px 12px; border: 1px solid #f1dce2; border-radius: 8px; background: #fff7f8; color: var(--danger); font-size: 13px; font-weight: 650; line-height: 1.4; white-space: nowrap; }
+.roster-delete-button:hover:not(:disabled), .score-actions .roster-delete-button:hover:not(:disabled) { color: #a5364b; background: #ffe9ee; border-color: #e8b9c4; }
+.roster-delete-button svg { width: 17px; height: 17px; }
+.roster-settings-details { margin: 20px 0; border-color: #dfe7f2; background: #fbfcff; }
+.roster-settings-details > summary { min-height: 48px; padding: 14px 16px; color: #526e94; font-size: 15px; }
+.roster-settings-details > form { margin-top: 16px; }
+.roster-removed-list { display: flex; flex-direction: column; gap: 9px; max-height: 390px; margin: 12px 0; padding: 2px 4px 2px 2px; overflow-y: auto; scrollbar-width: thin; }
+.roster-removed-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 12px; min-width: 0; padding: 13px 14px; border: 1px solid #e4eaf3; border-radius: 11px; background: #fafcff; }
+.roster-removed-row > div, .roster-removed-row > strong, .roster-removed-row > span { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.roster-removed-row strong { color: #4d6a90; font-size: 15px; }
+.roster-removed-row small { display: block; margin-top: 3px; color: #8497b1; font-size: 12px; }
+.roster-removed-row .btn { flex: 0 0 auto; min-height: 44px; }
+.roster-empty { margin: 12px 0 0; padding: 16px; border: 1px dashed #d9e3f1; border-radius: 10px; color: #8298b5; background: #fcfdff; font-size: 14px; line-height: 1.65; text-align: center; }
+.roster-change-notice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; min-width: 0; margin: 0 0 12px; padding: 10px 12px; border: 1px solid #d3e8dd; border-radius: 10px; background: #f1faf5; color: #37765f; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.roster-change-notice > span, .roster-change-notice > p { flex: 1 1 120px; min-width: 0; margin: 0; }
+.roster-change-notice .btn { flex: 0 0 auto; min-height: 44px; padding: 8px 10px; color: #286d53; background: #e4f4eb; font-size: 13px; }
+.roster-change-notice .btn:hover:not(:disabled) { color: #205a44; background: #d6eddf; }
 .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 165px; padding: 28px 20px; border: 1px dashed #d3e0f3; border-radius: 13px; background: #f9fbff; color: #91a5c1; font-size: 14px; text-align: center; }
 .empty-state svg { width: 35px; height: 35px; color: #a6bddc; stroke-width: 1.4; }
 .empty-state p { margin: 0; }
@@ -500,6 +541,7 @@ body.modal-open { overflow: hidden; }
   .scoreboard { padding: 18px; }
   .score-list { gap: 9px; }
   .score-row { padding: 11px; }
+  #board-scores { grid-template-columns: minmax(0, 1fr); }
   .score-name { font-size: 14px; }
   .score-value { font-size: 23px; }
   .team-dot { width: 7px; height: 7px; }
@@ -525,6 +567,14 @@ body.modal-open { overflow: hidden; }
   .pair-code { font-size: 31px; }
   .participant-row { flex-wrap: wrap; }
   .participant-row select { flex: 0 0 110px; }
+  .roster-inline-form { padding: 12px; }
+  .roster-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .roster-edit-row > .team-dot { display: none; }
+  .roster-edit-row > .input:not(select), .roster-edit-row > input { grid-column: 1; grid-row: 1; width: 100%; }
+  .roster-edit-row > select { grid-column: 1 / -1; grid-row: 2; width: 100%; max-width: none; }
+  .roster-edit-row > .btn { grid-column: 2; grid-row: 1; }
+  .roster-removed-row { padding: 11px 12px; }
+  .roster-section-heading h3 { font-size: 17px; }
   .toast { bottom: 18px; font-size: 14px; padding: 13px 17px; }
   .pairing-layout { grid-template-columns: 1fr; }
   .pairing-layout .qr-box { margin: 0 auto; }
@@ -550,7 +600,7 @@ body.modal-open { overflow: hidden; }
 @media print {
   body { background: white; }
   .draw-app { padding: 0; }
-  .draw-header-actions, .board-toolbar, .score-actions, .modal-backdrop, .toast { display: none !important; }
+  .draw-header-actions, .board-toolbar, .score-actions, .roster-quick-form, .roster-quick-meta, .roster-change-notice, .modal-backdrop, .toast { display: none !important; }
   .board-layout { grid-template-columns: 1fr; }
   .board-card, .scoreboard { box-shadow: none; break-inside: avoid; }
 }
@@ -621,7 +671,22 @@ body.modal-open { overflow: hidden; }
       <aside class="scoreboard" aria-label="누적 점수판">
         <div class="panel-head"><div><h2><span data-icon="trophy"></span>우리의 점수</h2><p>이번 게임의 누적 점수</p></div><button class="btn ghost icon" data-action="export-scores" title="점수 CSV 저장" aria-label="점수 CSV 저장"><span data-icon="download"></span></button></div>
         <div class="segment-control" role="group" aria-label="점수판 보기"><button class="segment active" data-action="score-tab" data-type="team" aria-pressed="true">팀 · 반</button><button class="segment" data-action="score-tab" data-type="person" aria-pressed="false">개인</button></div>
-        <button class="btn secondary add-team-button" data-action="add-teams" aria-label="반 · 팀 추가"><span data-icon="plus" aria-hidden="true"></span><span>반 · 팀 추가</span><span class="team-count" id="board-team-count">3 / 100</span></button>
+        <form id="quick-roster-form" class="roster-quick-form" novalidate>
+          <label class="field-label" id="quick-roster-label" for="quick-roster-name">팀 · 반 이름</label>
+          <div class="roster-input-row">
+            <input class="input" id="quick-roster-name" name="names" maxlength="24000" autocomplete="off" placeholder="예: 청팀">
+            <button class="btn primary" type="submit">추가하기</button>
+          </div>
+          <label class="field-label" id="quick-roster-team-field" for="quick-roster-team" hidden>소속 팀 · 반
+            <select class="input" id="quick-roster-team" name="teamId" aria-label="추가할 개인의 소속 팀"><option value="">소속 없음</option></select>
+          </label>
+        </form>
+        <div class="roster-quick-meta">
+          <span class="team-count" id="board-team-count">3 / 100</span>
+          <button class="btn ghost small" type="button" data-action="add-teams">여러 반 한꺼번에</button>
+          <button class="btn ghost small" type="button" id="board-roster-restore" data-action="show-removed-roster" hidden>지운 항목</button>
+        </div>
+        <div class="roster-change-notice" id="roster-change-notice" role="status" aria-live="polite" hidden></div>
         <div class="score-list" id="board-scores"></div>
         <p class="help-text" id="score-rule"></p>
         <button class="btn secondary" data-action="manual-winner" style="width:100%;margin-top:12px">정답자 선택 · 자동 점수</button>
@@ -655,7 +720,7 @@ body.modal-open { overflow: hidden; }
       <p class="help-text">연결 서버는 그림·점수·제출 답안을 잠시 전달합니다. 제시어 자체는 이 아이패드에만 보관합니다. 앱을 잠시 벗어나면 제시어가 자동으로 가려집니다.</p>
     </div>
   </main>
-  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.14 그림 · 점수 개선</p>
+  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.14 참가자 관리 개선</p>
 </div>
 <dialog class="modal" id="app-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
@@ -3286,6 +3351,157 @@ function importQuizRoster(quizState) {
 
 return { makeDrawId, createDrawState, normalizeDrawState, exportPublicState, awardWinner, undoWinner, nextDrawRound, adjustScore, scoreOf, getDrawRankings, importQuizRoster, SPEED_SCORE_RULES, scoreForElapsed, scoringElapsedMs, startScoring, pauseScoring, endDrawGame, resumeDrawGame };
 })();
+const DrawRoster = (() => {
+const { makeDrawId, createDrawState, normalizeDrawState, exportPublicState, awardWinner, undoWinner, nextDrawRound, adjustScore, scoreOf, getDrawRankings, importQuizRoster, SPEED_SCORE_RULES, scoreForElapsed, scoringElapsedMs, startScoring, pauseScoring, endDrawGame, resumeDrawGame } = DrawModel;
+
+const TEAM_LIMIT = 100;
+const PERSON_LIMIT = 500;
+const COLORS = ['#3764f4', '#13a58f', '#b45cdf', '#e68c28', '#e05d83', '#4e83a5'];
+
+function problem(message, code = 'INVALID_ROSTER') {
+  const error = new Error(message);
+  error.name = 'DrawRosterError'; error.code = code;
+  return error;
+}
+function requireType(type) {
+  if (type !== 'team' && type !== 'person') throw problem('팀 · 반 또는 개인을 선택해 주세요.');
+  return type;
+}
+function requireId(value, empty = false) {
+  if (typeof value !== 'string') throw problem('참가자 식별자가 올바르지 않습니다.');
+  const result = value.trim();
+  if ((!empty && !result) || result.length > 180 || /[\s\u0000-\u001f\u007f]/u.test(result)) throw problem('참가자 식별자가 올바르지 않습니다.');
+  return result;
+}
+function cleanName(value) {
+  if (typeof value !== 'string') throw problem('이름을 입력해 주세요.');
+  const name = value.normalize('NFC').trim();
+  if (!name || name.length > 120 || /[\u0000-\u001f\u007f]/u.test(name)) throw problem('이름은 1~120자로 입력해 주세요.');
+  return name;
+}
+function nameKey(name) { return name.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase(); }
+function inputNames(value) {
+  if (typeof value !== 'string') throw problem('추가할 이름을 입력해 주세요.');
+  const names = value.split(/[,\r\n]+/u).map(name => name.trim()).filter(Boolean).map(cleanName);
+  if (!names.length) throw problem('추가할 이름을 입력해 주세요.', 'EMPTY_ROSTER_NAMES');
+  return names;
+}
+function playingState(state) {
+  const current = normalizeDrawState(state);
+  if (current.endedAt) throw problem('게임을 계속한 뒤 참가자를 변경해 주세요.', 'GAME_ENDED');
+  return current;
+}
+function assertCapacity(type, length) {
+  const limit = type === 'team' ? TEAM_LIMIT : PERSON_LIMIT;
+  if (length > limit) throw problem(type === 'team' ? '팀 · 반은 100개까지 등록할 수 있습니다.' : '개인 참가자는 500명까지 등록할 수 있습니다.', 'ROSTER_LIMIT');
+}
+function validTeamId(state, value) {
+  const teamId = requireId(value, true);
+  if (teamId && !state.teams.some(team => team.id === teamId)) throw problem('선택한 소속 팀을 찾을 수 없습니다.', 'MISSING_TEAM');
+  return teamId;
+}
+function findEntry(state, type, value) {
+  const id = requireId(value), list = type === 'team' ? state.teams : state.people;
+  const index = list.findIndex(item => item.id === id);
+  if (index < 0) throw problem('해당 팀 · 반 또는 개인을 찾을 수 없습니다.', 'MISSING_ROSTER_ENTRY');
+  return { item: list[index], index, list };
+}
+
+/** Add immediately; personal names may repeat because different students can share a name. */
+function addRosterEntries(state, { type, names, teamId = '' } = {}) {
+  requireType(type);
+  const current = playingState(state), requested = inputNames(names);
+  let added, skipped = 0;
+  if (type === 'team') {
+    const seen = new Set(current.teams.map(team => nameKey(team.name))), uniqueNames = [];
+    for (const name of requested) {
+      const key = nameKey(name);
+      if (seen.has(key)) { skipped++; continue; }
+      seen.add(key); uniqueNames.push(name);
+    }
+    assertCapacity(type, current.teams.length + uniqueNames.length);
+    added = uniqueNames.map((name, index) => ({ id: makeDrawId('team'), name, color: COLORS[(current.teams.length + index) % COLORS.length] }));
+    return { state: normalizeDrawState({ ...current, teams: [...current.teams, ...added] }), added, skipped };
+  }
+  const membership = validTeamId(current, teamId);
+  assertCapacity(type, current.people.length + requested.length);
+  added = requested.map(name => ({ id: makeDrawId('person'), name, teamId: membership }));
+  return { state: normalizeDrawState({ ...current, people: [...current.people, ...added] }), added, skipped };
+}
+
+/** Remove from the active roster only. Historical scores and the current winner remain intact. */
+function removeRosterEntry(state, { type, id } = {}) {
+  requireType(type);
+  const current = playingState(state), { item, index, list } = findEntry(current, type, id);
+  const members = type === 'team' ? current.people.filter(person => person.teamId === item.id).map(person => person.id) : [];
+  const entry = { entryId: makeDrawId('removed'), type, item: { ...item }, index, members, removedAt: new Date().toISOString() };
+  const remaining = list.filter(candidate => candidate.id !== item.id);
+  const next = type === 'team'
+    ? { ...current, teams: remaining, people: current.people.map(person => person.teamId === item.id ? { ...person, teamId: '' } : person) }
+    : { ...current, people: remaining };
+  return { state: normalizeDrawState(next), entry };
+}
+
+function normalizeArchiveEntry(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw problem('지운 참가자 기록이 올바르지 않습니다.');
+  const type = requireType(raw.type), entryId = requireId(raw.entryId);
+  if (!raw.item || typeof raw.item !== 'object' || Array.isArray(raw.item)) throw problem('지운 참가자 기록이 올바르지 않습니다.');
+  let item = { id: requireId(raw.item.id), name: cleanName(raw.item.name) };
+  if (type === 'team') {
+    if (typeof raw.item.color !== 'string' || !/^#[a-f\d]{6}$/iu.test(raw.item.color)) throw problem('지운 팀의 색상이 올바르지 않습니다.');
+    item = { ...item, color: raw.item.color };
+  } else item = { ...item, teamId: requireId(raw.item.teamId, true) };
+  if (!Number.isSafeInteger(raw.index) || raw.index < 0 || raw.index > 5000) throw problem('지운 참가자의 목록 위치가 올바르지 않습니다.');
+  if (!Array.isArray(raw.members) || raw.members.length > 5000 || (type === 'person' && raw.members.length)) throw problem('지운 팀의 소속 명단이 올바르지 않습니다.');
+  const members = [...new Set(raw.members.map(member => requireId(member)))];
+  if (typeof raw.removedAt !== 'string' || !/^(?:\d{4}|[+-]\d{6})-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/u.test(raw.removedAt) || !Number.isFinite(Date.parse(raw.removedAt))) throw problem('지운 참가자의 저장 시각이 올바르지 않습니다.');
+  return { entryId, type, item, index: raw.index, members, removedAt: new Date(raw.removedAt).toISOString() };
+}
+
+/** Local recovery records are a separate whitelist from the public game state. */
+function normalizeRosterArchive(raw) {
+  if (!Array.isArray(raw)) return [];
+  const result = [], entryIds = new Set(), itemIds = new Set();
+  for (const value of raw) {
+    try {
+      const entry = normalizeArchiveEntry(value), key = `${entry.type}:${entry.item.id}`;
+      if (entryIds.has(entry.entryId) || itemIds.has(key)) continue;
+      entryIds.add(entry.entryId); itemIds.add(key); result.push(entry);
+    } catch { /* One damaged recovery record does not hide other recoverable entries. */ }
+  }
+  return result;
+}
+
+/** Restore the original identity so historical score events reconnect automatically. */
+function restoreRosterEntry(state, rawEntry) {
+  const current = playingState(state), entry = normalizeArchiveEntry(rawEntry);
+  const list = entry.type === 'team' ? current.teams : current.people;
+  if (list.some(item => item.id === entry.item.id)) throw problem('이미 명단에 있는 참가자입니다.', 'ROSTER_ID_CONFLICT');
+  assertCapacity(entry.type, list.length + 1);
+  if (entry.type === 'team' && current.teams.some(team => nameKey(team.name) === nameKey(entry.item.name))) throw problem('같은 이름의 팀 · 반이 있습니다. 현재 팀 이름을 바꾼 뒤 복구해 주세요.', 'ROSTER_NAME_CONFLICT');
+  const item = entry.type === 'person' ? { ...entry.item, teamId: current.teams.some(team => team.id === entry.item.teamId) ? entry.item.teamId : '' } : { ...entry.item };
+  const restored = [...list]; restored.splice(Math.min(entry.index, restored.length), 0, item);
+  if (entry.type === 'person') return normalizeDrawState({ ...current, people: restored });
+  const formerMembers = new Set(entry.members);
+  return normalizeDrawState({ ...current, teams: restored, people: current.people.map(person => formerMembers.has(person.id) && !person.teamId ? { ...person, teamId: item.id } : person) });
+}
+
+/** Names and membership change immediately; already earned points keep their historical team. */
+function updateRosterEntry(state, { type, id, name, teamId } = {}) {
+  requireType(type);
+  const current = playingState(state), { item, list } = findEntry(current, type, id);
+  const updated = { ...item, ...(name === undefined ? {} : { name: cleanName(name) }) };
+  if (type === 'team') {
+    if (teamId !== undefined) throw problem('팀 · 반에는 소속 팀을 지정할 수 없습니다.');
+    if (list.some(team => team.id !== item.id && nameKey(team.name) === nameKey(updated.name))) throw problem('이미 등록된 팀 · 반 이름입니다.', 'ROSTER_NAME_CONFLICT');
+    return normalizeDrawState({ ...current, teams: list.map(team => team.id === item.id ? updated : team) });
+  }
+  if (teamId !== undefined) updated.teamId = validTeamId(current, teamId);
+  return normalizeDrawState({ ...current, people: list.map(person => person.id === item.id ? updated : person) });
+}
+
+return { addRosterEntries, removeRosterEntry, restoreRosterEntry, updateRosterEntry, normalizeRosterArchive };
+})();
 const DrawWords = (() => {
 /** Drawing prompts for middle-school classroom play.
  * This module does not store or transmit the selected word.
@@ -4998,7 +5214,8 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
     }
     currentState = incoming; stateRevision = message.revision;
     clock = { remainingMs: time.remainingMs, running: time.running, durationMs, scoringElapsedMs: speedScoring ? time.scoringElapsedMs : 0, scoringStarted: speedScoring ? time.scoringStarted : message.ready !== false, scoringRunning: speedScoring ? time.scoringRunning : message.ready !== false, speedScoring, points: Number.isSafeInteger(time.points) && time.points >= 1 && time.points <= 1000 ? time.points : incoming.settings.points, receivedAt: performance.now() };
-    if (incoming.endedAt && pending) clearPending('게임이 종료되어 답안을 다시 보내지 않았습니다. 최종 순위를 확인해 주세요.');
+    if (isTeam && !ownTeam() && pending) clearPending('우리 반이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true);
+    else if (incoming.endedAt && pending) clearPending('게임이 종료되어 답안을 다시 보내지 않았습니다. 최종 순위를 확인해 주세요.');
     else if (incoming.round.winner && pending) clearPending('첫 정답자가 확정되었어요. 이후 제출은 점수에 반영되지 않습니다.');
     else if (pending && answerPhase()) pausePending();
     if (pending?.paused && online()) {
@@ -5059,6 +5276,7 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
     const id = pending?.message.requestId;
     retryTimer = setTimeout(() => {
       if (!pending || pending.message.requestId !== id) return;
+      if (isTeam && !ownTeam()) { clearPending('우리 반이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true); return; }
       if (currentState?.endedAt || currentState?.round.winner) { clearPending('게임 또는 이번 문제가 끝나 답안을 다시 보내지 않았습니다.'); return; }
       if (answerPhase()) { pausePending(); return; }
       if (!online()) { pausePending(); return; }
@@ -5068,6 +5286,7 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
   }
   function retryPending() {
     if (!pending || !online()) return;
+    if (isTeam && !ownTeam()) { clearPending('우리 반이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true); return; }
     if (!currentState || currentState.endedAt || currentState.round.winner || pending.message.sessionId !== currentState.sessionId || pending.message.roundId !== currentState.round.id) { clearPending('진행 상태가 바뀌어 이전 답안을 다시 보내지 않았습니다.'); return; }
     if (answerPhase()) { pausePending(); return; }
     pending.retries++; pending.paused = false;
@@ -5169,6 +5388,7 @@ const { BoardLink, ControllerLink, AudienceLink } = DrawLink;
 const { initAudience } = DrawAudience;
 const { normalizeAnswer, answersMatch, earliestCorrectGuess } = DrawAnswers;
 const { renderGameResults } = DrawResults;
+const { addRosterEntries, removeRosterEntry, restoreRosterEntry, updateRosterEntry, normalizeRosterArchive } = DrawRoster;
 
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const $$ = (selector, parent = document) => [...parent.querySelectorAll(selector)];
@@ -5176,7 +5396,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;'
 const STORE = 'gureo-classroom.v1';
 const DRAWING_STORE = 'gureo-drawing.v1';
 const WORD_STORE = 'gureo-private-words.v1';
-const LINK_VERSION = '20261214-5';
+const LINK_VERSION = '20261214-6';
 const SCORE_RULE = '100점에서 시작 · 10초마다 10점 감소 · 최소 10점';
 const CONNECTION_HELP = '컴퓨터와 아이패드에서 이 HTTPS 사이트를 열고 인터넷에 연결해 주세요. 연결이 끊기면 인터넷 상태를 확인한 뒤 다시 시도할 수 있습니다.';
 const RELAY_NOTICE = '연결 서버는 그림·점수·제출 답안을 잠시 전달합니다. 제시어 자체는 아이패드에만 보관합니다.';
@@ -5221,8 +5441,12 @@ function openDialog(title,body,footer='',kind='') {
 function closeDialog() { dialog.close(); dialog.dataset.kind=''; }
 function confirmDialog(title,body,action,label='계속',attrs='') { openDialog(title,`<p>${esc(body)}</p>`,button('close-dialog','돌아가기')+button(action,esc(label),'primary',attrs),'confirm'); }
 
+const savedBoard=readJSON(STORE,null);
 let state;
-try { state = normalizeDrawState(readJSON(STORE,null)); } catch { state=createDrawState(); }
+try { state = normalizeDrawState(savedBoard); } catch { state=createDrawState(); }
+let removedRoster=normalizeRosterArchive(savedBoard?.removedRoster||[]);
+let rosterNotice={message:'',entryId:''};
+const rosterDrafts={team:'',person:''};
 let draw, link, scoreTab='team', targetTab='team', penColor='#142239', penTool='pen';
 let remoteClock={remainingMs:0,running:false,scoringElapsedMs:0,scoringRunning:false,scoringStarted:false,receivedAt:performance.now()};
 let remoteState=null, remoteReadyRound='', preparedRound='', linkStatus='starting', linkMessage='연결을 준비하고 있어요.';
@@ -5236,12 +5460,13 @@ let guessSequence=0, autoJudgePausedRound='';
 let lastControllerSync=-Infinity;
 const autoAttempted=new Set();
 const autoRetryAfterEnd=new Set();
+const autoRetryAfterRoster=new Map();
 let wakeLock=null;
 async function keepScreenAwake(){if(!navigator.wakeLock||document.hidden||wakeLock||isAudience)return;try{wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null;});}catch{/* The game still works if screen wake lock is unavailable. */}}
 
 function saveBoard() {
   if(isController) return;
-  boardStateSaveFailed=!writeJSON(STORE,exportPublicState(state));
+  boardStateSaveFailed=!writeJSON(STORE,{...exportPublicState(state),removedRoster});
   $('#board-save-status').textContent=boardStateSaveFailed?'저장 공간이 부족합니다. 점수 CSV를 저장해 주세요.':'그림과 점수는 이 컴퓨터에 자동 저장됩니다.';
 }
 function saveDrawing() {
@@ -5400,13 +5625,13 @@ function renderBoard() {
   const rows=getDrawRankings(state,scoreTab);
   $('#board-scores').innerHTML=rows.length?rows.map(row=>{
     const team=scoreTab==='person'?state.teams.find(t=>t.id===row.teamId):row;
-    return `<div class="score-row"><span class="score-rank">${row.rank}</span><span class="team-dot" style="--team-color:${team?.color||'#748299'}"></span><span class="score-name">${esc(row.name)}${scoreTab==='person'?`<small>${esc(team?.name||'소속 없음')}</small>`:''}</span><span class="score-value">${row.score}<small>점</small></span><div class="score-actions">${button('adjust','−','small',`data-type="${scoreTab}" data-id="${esc(row.id)}" data-delta="-${state.settings.points}" aria-label="${esc(row.name)} ${state.settings.points}점 빼기"`)}${button('adjust','+','small',`data-type="${scoreTab}" data-id="${esc(row.id)}" data-delta="${state.settings.points}" aria-label="${esc(row.name)} ${state.settings.points}점 더하기"`)}</div></div>`;
-  }).join(''):`<div class="empty-state"><p>아직 참가자가 없어요.</p>${button('roster','참가자 등록','secondary')}</div>`;
+    return `<div class="score-row"><span class="score-rank">${row.rank}</span><span class="team-dot" style="--team-color:${team?.color||'#748299'}"></span><span class="score-name">${esc(row.name)}${scoreTab==='person'?`<small>${esc(team?.name||'소속 없음')}</small>`:''}</span><span class="score-value">${row.score}<small>점</small></span><div class="score-actions">${button('adjust','−','small',`data-type="${scoreTab}" data-id="${esc(row.id)}" data-delta="-${state.settings.points}" aria-label="${esc(row.name)} ${state.settings.points}점 빼기"`)}${button('adjust','+','small',`data-type="${scoreTab}" data-id="${esc(row.id)}" data-delta="${state.settings.points}" aria-label="${esc(row.name)} ${state.settings.points}점 더하기"`)}${button('remove-roster','지우기','roster-delete-button',`data-type="${scoreTab}" data-id="${esc(row.id)}" aria-label="${esc(row.name)} 지우기"`)}</div></div>`;
+  }).join(''):`<div class="empty-state"><p>위에 이름을 입력하고 추가하기를 눌러 주세요.</p></div>`;
   $('#score-rule').textContent=`${SCORE_RULE} · ${state.settings.linkTeam?'개인 점수를 소속 팀에도 합산':'개인·팀 점수 별도 기록'}`;
-  $('#board-team-count').textContent=`${state.teams.length} / 100`;
+  renderQuickRoster();
   const history=state.events.filter(event=>event.kind==='winner'&&!event.voided).slice(-5).reverse();
-  $('#round-history').innerHTML=`<h3>최근 정답자</h3>${history.length?history.map(e=>`<div><strong>${esc((e.type==='team'?state.teams:state.people).find(x=>x.id===e.targetId)?.name||'참가자')}</strong><span style="float:right">+${e.delta}점</span></div>`).join(''):'아직 정답자가 없습니다.'}`;
-  $$('#board-view [data-action], #board-header-actions [data-action]').filter(el=>['next','adjust','manual-winner','tool','color','clear-drawing','add-teams','roster','end-game'].includes(el.dataset.action)).forEach(el=>{el.disabled=ended;});
+  $('#round-history').innerHTML=`<h3>최근 정답자</h3>${history.length?history.map(e=>`<div><strong>${esc(rosterDisplayName(e.type,e.targetId))}</strong><span style="float:right">+${e.delta}점</span></div>`).join(''):'아직 정답자가 없습니다.'}`;
+  $$('#board-view [data-action], #board-header-actions [data-action]').filter(el=>['next','adjust','manual-winner','tool','color','clear-drawing','add-teams','roster','remove-roster','restore-roster','show-removed-roster','end-game'].includes(el.dataset.action)).forEach(el=>{el.disabled=ended;});
   $('#draw-undo').disabled=ended||!draw?.canUndo;$('#draw-redo').disabled=ended||!draw?.canRedo;
   $('#pen-width').disabled=ended;if($('#custom-pen-color'))$('#custom-pen-color').disabled=ended;
   updateBoardConnection();updateAudienceCount();renderClock();
@@ -5495,7 +5720,7 @@ function controllerStatus(status,message) {
 }
 function startControllerLink() {
   if(link) link.destroy();
-  hideSecret();clearTimeout(requestTimer);pendingCommand=null;remoteReadyRound='';autoAttempted.clear();autoRetryAfterEnd.clear();
+  hideSecret();clearTimeout(requestTimer);pendingCommand=null;remoteReadyRound='';autoAttempted.clear();autoRetryAfterEnd.clear();autoRetryAfterRoster.clear();
   if(!/^gq-(?:[a-f0-9]{12}|[a-f0-9]{32})$/.test(boardId)) {
     $('#controller-waiting').innerHTML=`<h2>컴퓨터에 연결하기</h2><p>컴퓨터에서 <strong>아이패드 연결</strong>을 누르고 QR 코드를 스캔해 주세요. 연결 코드를 직접 입력할 수도 있어요.</p><form id="join-form"><label class="field-label" for="board-code">컴퓨터 연결 코드</label><input class="input code-input" id="board-code" name="code" placeholder="gq-…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required><button class="btn primary" type="submit" style="margin-top:12px">연결하기</button></form>`;
     return;
@@ -5525,8 +5750,13 @@ function handleControllerMessage(message) {
       if(!incomingClock||!Number.isFinite(incomingClock.remainingMs)||incomingClock.remainingMs<0||incomingClock.remainingMs>3600000||typeof incomingClock.running!=='boolean') throw new Error('시간 정보가 올바르지 않습니다.');
       // Retry only automatic awards rejected by game end. Successful or undone
       // awards keep their attempt marks across an end/resume transition.
-      const retryAutomatic=!incoming.endedAt&&autoRetryAfterEnd.size>0;
+      let retryAutomatic=!incoming.endedAt&&autoRetryAfterEnd.size>0;
       if(retryAutomatic){for(const id of autoRetryAfterEnd)autoAttempted.delete(id);autoRetryAfterEnd.clear();}
+      // A team can be removed while its automatic award is in flight. Retry
+      // only that rejected answer when the same team identity is restored.
+      if(!incoming.endedAt)for(const [guessId,teamId] of autoRetryAfterRoster){
+        if(incoming.teams.some(team=>team.id===teamId)){autoAttempted.delete(guessId);autoRetryAfterRoster.delete(guessId);retryAutomatic=true;}
+      }
       remoteState=incoming;
       remoteClock={remainingMs:incomingClock.remainingMs,running:incomingClock.running,scoringElapsedMs:Number.isFinite(incomingClock.scoringElapsedMs)&&incomingClock.scoringElapsedMs>=0?incomingClock.scoringElapsedMs:0,scoringRunning:incomingClock.scoringRunning===true&&!incoming.endedAt&&!incoming.round.winner,scoringStarted:incomingClock.scoringStarted===true,receivedAt:performance.now()};
       prepareSecretForRound(); renderController();
@@ -5539,6 +5769,7 @@ function handleControllerMessage(message) {
     if(message.ok===true) { if(command.after) command.after(message); }
     else {
       if(message.code==='GAME_ENDED'&&command.message?.action==='award'&&command.message.guessId&&autoAttempted.has(command.message.guessId))autoRetryAfterEnd.add(command.message.guessId);
+      if(message.code==='MISSING_TARGET'&&command.message?.action==='award'&&command.message.targetType==='team'&&command.message.guessId&&autoAttempted.has(command.message.guessId))autoRetryAfterRoster.set(command.message.guessId,command.message.targetId);
       toast(typeof message.error==='string'?message.error:'컴퓨터가 요청을 처리하지 못했습니다.');
     }
     renderController();queueMicrotask(maybeAutoJudge);
@@ -5646,7 +5877,7 @@ function renderGuessList(){
 function maybeAutoJudge(){
   if(!isController||!link?.connected||!remoteState||remoteState.endedAt||pendingCommand||remoteState.round.winner||autoJudgePausedRound===remoteState.round.id)return;
   if(secret.roundId!==remoteState.round.id||!secret.word)return;
-  const first=earliestCorrectGuess(remoteGuesses,secret.word,remoteState.round.id);
+  const first=earliestCorrectGuess(remoteGuesses.filter(g=>remoteState.teams.some(t=>t.id===g.teamId)),secret.word,remoteState.round.id);
   if(!first||autoAttempted.has(first.id))return;
   autoAttempted.add(first.id);hideSecret();
   sendCommand('award',{targetType:'team',targetId:first.teamId,guessId:first.id},()=>toast(`${remoteState.teams.find(t=>t.id===first.teamId)?.name||'참가 반'}의 첫 일치 답안을 접수 시점의 점수로 처리했습니다.`));
@@ -5753,14 +5984,12 @@ function fillTeamRange() {
 }
 function saveAddedTeams(form) {
   if(isController||isAudience)return;
-  const {names,skipped}=planTeamAdditions($('#team-add-names').value);
-  if(!names.length)throw new Error(skipped?'이미 등록된 이름입니다. 새 반 · 팀 이름을 입력해 주세요.':'추가할 반 · 팀 이름을 입력해 주세요.');
-  const palette=['#3764f4','#13a58f','#b45cdf','#e68c28','#e05d83','#4e83a5'];
-  const additions=names.map((name,index)=>({id:makeDrawId('team'),name,color:palette[(state.teams.length+index)%palette.length]}));
-  state=normalizeDrawState({...state,teams:[...state.teams,...additions]});
-  scoreTab='team';changed();
-  if(form.dataset.returnTo==='invite')showInviteDialog(additions[0].id);else closeDialog();
-  toast(`반 · 팀 ${additions.length}개를 추가했습니다.${skipped?` 중복 이름 ${skipped}개는 제외했어요.`:''}`);
+  const result=addRosterEntries(state,{type:'team',names:$('#team-add-names').value});
+  if(!result.added.length)throw new Error('이미 등록된 이름입니다. 새 팀 · 반 이름을 입력해 주세요.');
+  scoreTab='team';rosterNotice={message:`팀 · 반 ${result.added.length}개를 추가했습니다.`,entryId:''};
+  commitRosterChange(result.state);
+  if(form.dataset.returnTo==='invite')showInviteDialog(result.added[0].id);else closeDialog();
+  toast(`반 · 팀 ${result.added.length}개를 추가했습니다.${result.skipped?` 중복 이름 ${result.skipped}개는 제외했어요.`:''}`);
 }
 function cancelAddTeams() {
   const form=$('#add-teams-form');
@@ -5798,24 +6027,130 @@ function replacePrompt(direct) {
   });
 }
 function teamOptions(selected='',teams=state.teams) { return `<option value="">소속 없음</option>${teams.map(t=>`<option value="${esc(t.id)}" ${selected===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}`; }
+function availableRemovedRoster() {
+  return removedRoster.filter(entry=>!(entry.type==='team'?state.teams:state.people).some(item=>item.id===entry.item.id));
+}
+function rosterDisplayName(type,id) {
+  return (type==='team'?state.teams:state.people).find(item=>item.id===id)?.name||removedRoster.find(entry=>entry.type===type&&entry.item.id===id)?.item.name||'참가자';
+}
+function updateTeamSelect(select,preferred) {
+  if(!select)return;
+  const current=preferred??select.value,selected=state.teams.some(team=>team.id===current)?current:'';
+  const html=teamOptions(selected);
+  if(select.innerHTML!==html)select.innerHTML=html;
+  select.value=selected;
+}
+function rosterNoticeHTML() {
+  if(!rosterNotice.message)return '';
+  const canRestore=rosterNotice.entryId&&availableRemovedRoster().some(entry=>entry.entryId===rosterNotice.entryId);
+  return `<span>${esc(rosterNotice.message)}</span>${canRestore?button('restore-roster','되돌리기','ghost small',`data-entry-id="${esc(rosterNotice.entryId)}"`):''}`;
+}
+function renderQuickRoster() {
+  const form=$('#quick-roster-form');if(!form)return;
+  const name=$('#quick-roster-name'),person=scoreTab==='person';
+  if(form.dataset.type!==scoreTab){if(form.dataset.type)rosterDrafts[form.dataset.type]=name.value;form.dataset.type=scoreTab;name.value=rosterDrafts[scoreTab]||'';}
+  $('#quick-roster-label').textContent=person?'개인 이름':'팀 · 반 이름';
+  name.placeholder=person?'예: 김민수':'예: 청팀';
+  $('#quick-roster-team-field').hidden=!person;
+  updateTeamSelect($('#quick-roster-team'));
+  $('#board-team-count').textContent=person?`${state.people.length} / 500명`:`${state.teams.length} / 100개`;
+  $$('input,select,button',form).forEach(el=>{el.disabled=Boolean(state.endedAt);});
+  const removed=availableRemovedRoster(),restore=$('#board-roster-restore');
+  restore.hidden=!removed.length;restore.textContent=`지운 항목 ${removed.length}`;restore.disabled=Boolean(state.endedAt);
+  const notice=$('#roster-change-notice');notice.hidden=!rosterNotice.message;notice.innerHTML=rosterNoticeHTML();
+  $$('[data-action="restore-roster"]',notice).forEach(el=>{el.disabled=Boolean(state.endedAt);});
+}
+function renderRosterLists() {
+  if(!dialog.open||dialog.dataset.kind!=='roster')return;
+  $('#roster-team-count').textContent=`${state.teams.length}개`;
+  $('#roster-person-count').textContent=`${state.people.length}명`;
+  $('#roster-team-list').innerHTML=state.teams.length?state.teams.map(t=>`<div class="participant-row roster-edit-row"><span class="team-dot" style="--team-color:${t.color}"></span><input class="input" data-roster-field="name" data-type="team" data-id="${esc(t.id)}" value="${esc(t.name)}" maxlength="120" aria-label="${esc(t.name)} 이름">${button('remove-roster','지우기','roster-delete-button',`data-type="team" data-id="${esc(t.id)}" aria-label="${esc(t.name)} 지우기"`)}</div>`).join(''):'<p class="roster-empty">등록된 팀 · 반이 없습니다. 위에서 이름을 입력해 추가하세요.</p>';
+  $('#roster-person-list').innerHTML=state.people.length?state.people.map(person=>`<div class="participant-row roster-edit-row"><input class="input" data-roster-field="name" data-type="person" data-id="${esc(person.id)}" value="${esc(person.name)}" maxlength="120" aria-label="${esc(person.name)} 이름"><select class="input" data-roster-field="teamId" data-type="person" data-id="${esc(person.id)}" aria-label="${esc(person.name)} 소속 팀">${teamOptions(person.teamId)}</select>${button('remove-roster','지우기','roster-delete-button',`data-type="person" data-id="${esc(person.id)}" aria-label="${esc(person.name)} 지우기"`)}</div>`).join(''):'<p class="roster-empty">등록된 개인이 없습니다. 이름과 소속을 정해 추가하세요.</p>';
+  updateTeamSelect($('#roster-new-person-team'));
+  const removed=availableRemovedRoster(),restore=$('#roster-manager-restore');restore.hidden=!removed.length;restore.textContent=`지운 항목 ${removed.length}개 복구`;
+  const notice=$('#roster-manager-notice');notice.hidden=!rosterNotice.message;notice.innerHTML=rosterNoticeHTML();
+}
+function commitRosterChange(nextState,nextRemoved=removedRoster,{refreshManager=true}={}) {
+  // Save the active list and its recovery entries together before removing any item.
+  if(!writeJSON(STORE,{...exportPublicState(nextState),removedRoster:nextRemoved})){
+    rosterNotice={message:'',entryId:''};renderQuickRoster();
+    const notice=$('#roster-manager-notice');if(notice){notice.hidden=true;notice.innerHTML='';}
+    throw new Error('명단을 저장하지 못했습니다. 저장 공간을 확인한 뒤 다시 시도해 주세요.');
+  }
+  state=nextState;removedRoster=nextRemoved;
+  changed();sendGuesses();if(refreshManager)renderRosterLists();
+}
+function addNamesImmediately(form) {
+  if(isController||isAudience)return;
+  const type=form.id==='quick-roster-form'?scoreTab:form.dataset.rosterType;
+  const fd=new FormData(form),result=addRosterEntries(state,{type,names:String(fd.get('names')||''),teamId:String(fd.get('teamId')||'')});
+  if(!result.added.length)throw new Error('이미 등록된 이름입니다. 새 팀 · 반 이름을 입력해 주세요.');
+  const label=type==='team'?'팀 · 반':'개인';
+  rosterNotice={message:`${label} ${result.added.length}${type==='team'?'개':'명'}를 추가했습니다.${result.skipped?` 중복 ${result.skipped}개는 제외했어요.`:''}`,entryId:''};
+  commitRosterChange(result.state);
+  const input=form.querySelector('[name="names"]');input.value='';
+  if(form.id==='quick-roster-form')rosterDrafts[type]='';
+  if(type==='team'&&dialog.dataset.kind==='roster')updateTeamSelect($('#roster-new-person-team'),result.added[0]?.id);
+  input.focus();
+}
+function removeNameImmediately(type,id) {
+  if(isController||isAudience)return;
+  const {state:next,entry}=removeRosterEntry(state,{type,id});
+  const archive=[entry,...removedRoster.filter(old=>old.type!==type||old.item.id!==id)];
+  rosterNotice={message:`${entry.item.name}을(를) 지웠습니다.`,entryId:entry.entryId};
+  commitRosterChange(next,archive);
+  const input=dialog.dataset.kind==='roster'?$(type==='team'?'#roster-new-team-name':'#roster-new-person-name'):$('#quick-roster-name');input?.focus();
+}
+function restoreNameImmediately(entryId) {
+  if(isController||isAudience)return;
+  const entry=availableRemovedRoster().find(item=>item.entryId===entryId);
+  if(!entry)throw new Error('이미 복구했거나 복구할 항목을 찾을 수 없습니다.');
+  const next=restoreRosterEntry(state,entry);
+  rosterNotice={message:`${entry.item.name}을(를) 복구했습니다.`,entryId:''};
+  commitRosterChange(next,removedRoster.filter(old=>old.type!==entry.type||old.item.id!==entry.item.id));
+  if(dialog.dataset.kind==='removed-roster')showRemovedRoster();
+}
+function showRemovedRoster() {
+  const entries=availableRemovedRoster();
+  openDialog('지운 팀 · 개인 복구',`<p class="help-text">복구하면 원래 이름과 현재 게임의 누적 점수가 다시 표시됩니다. 팀을 지울 때 소속이 해제된 개인은 다른 팀으로 옮기지 않았다면 함께 연결됩니다.</p><div class="roster-removed-list">${entries.length?entries.map(entry=>`<div class="roster-removed-row"><div><strong>${esc(entry.item.name)}</strong><small>${entry.type==='team'?'팀 · 반':'개인'} · ${scoreOf(state,entry.type,entry.item.id)}점</small></div>${button('restore-roster','복구하기','secondary',`data-entry-id="${esc(entry.entryId)}" aria-label="${esc(entry.item.name)} 복구하기"`)}</div>`).join(''):'<p class="roster-empty">지운 항목이 없습니다.</p>'}</div>`,button('roster','참가자 관리')+button('close-dialog','닫기','primary'),'removed-roster');
+}
+function updateNameImmediately(input) {
+  const type=input.dataset.type,id=input.dataset.id,item=(type==='team'?state.teams:state.people).find(row=>row.id===id);
+  if(!item)return;
+  const field=input.dataset.rosterField,value=input.value;
+  if(item[field]===value)return;
+  try {
+    const next=updateRosterEntry(state,{type,id,[field]:value});
+    rosterNotice={message:'참가자 정보를 바로 반영했습니다.',entryId:''};
+    commitRosterChange(next,removedRoster,{refreshManager:false});
+    const current=(type==='team'?state.teams:state.people).find(row=>row.id===id);input.value=current[field];
+    const row=input.closest('.roster-edit-row');
+    row?.querySelector('[data-roster-field="name"]')?.setAttribute('aria-label',`${current.name} 이름`);
+    row?.querySelector('[data-action="remove-roster"]')?.setAttribute('aria-label',`${current.name} 지우기`);
+    row?.querySelector('[data-roster-field="teamId"]')?.setAttribute('aria-label',`${current.name} 소속 팀`);
+    $$('select[data-roster-field="teamId"], #roster-new-person-team',dialog).forEach(select=>updateTeamSelect(select));
+    $('#roster-manager-notice').hidden=false;$('#roster-manager-notice').innerHTML=rosterNoticeHTML();
+  } catch(error){input.value=item[field];throw error;}
+}
 function showRoster() {
   const ui=readJSON('gureo-ui.v1',{touch:true});
-  openDialog('참가자 · 게임 설정',`<form id="roster-form"><p class="notice">정답자를 선택하면 100점부터 10초마다 10점씩 줄어드는 점수가 자동으로 반영됩니다. 최소 점수는 10점입니다. 아래 점수 수정 단위는 점수판의 +/− 버튼에만 적용됩니다.</p><div class="form-grid"><label class="field-label">수동 점수 수정 단위<input class="input" name="points" type="number" min="1" max="1000" required value="${state.settings.points}"></label><label class="field-label">제한 시간 (초, 0은 제한 없음)<input class="input" name="timerSeconds" type="number" min="0" max="3600" required value="${state.settings.timerSeconds}"></label></div><label class="check-row"><input type="checkbox" name="linkTeam" ${state.settings.linkTeam?'checked':''}>개인 정답 점수를 소속 팀에도 더하기</label><label class="check-row"><input type="checkbox" name="touch" ${ui.touch!==false?'checked':''}>손가락으로도 그리기 (터치 방식 전자칠판 포함)</label><h3 style="margin-top:24px">팀 · 반 이름</h3><div class="participant-list">${state.teams.map(t=>`<label class="participant-row"><span class="team-dot" style="--team-color:${t.color}"></span><input class="input" data-team-id="${esc(t.id)}" value="${esc(t.name)}" maxlength="120" required aria-label="${esc(t.name)} 이름"></label>`).join('')}</div><label class="field-label" for="new-teams">새 팀 · 반 추가</label><textarea class="input" id="new-teams" name="newTeams" rows="2" placeholder="한 줄에 하나씩. 예: 4반, 5반, 6반"></textarea><h3 style="margin-top:24px">개인 참가자 ${state.people.length}명</h3><div class="participant-list">${state.people.map(p=>`<div class="participant-row"><input class="input" data-person-id="${esc(p.id)}" value="${esc(p.name)}" maxlength="120" required aria-label="참가자 이름"><select class="input" data-person-team="${esc(p.id)}" aria-label="${esc(p.name)} 소속 팀">${teamOptions(p.teamId)}</select></div>`).join('')}</div><label class="field-label" for="new-people">새 참가자 이름</label><textarea class="input" id="new-people" name="newPeople" rows="3" placeholder="한 줄에 하나씩. 예: 김민수, 이지우, 박서준"></textarea><label class="field-label" for="new-people-team">추가할 참가자의 소속 팀</label><select class="input" id="new-people-team" name="newPeopleTeam">${teamOptions()}</select><p class="help-text">새 팀을 먼저 저장하면 그 팀에 개인 참가자를 추가할 수 있습니다. 기존 점수는 유지됩니다.</p><div class="word-toolbar"><button type="submit" class="btn primary">설정 저장</button>${button('import-roster','인물퀴즈 명단 가져오기')}</div></form><hr style="border:0;border-top:1px solid var(--line);margin:24px 0"><p class="help-text">새 게임을 시작하면 참가자 명단을 유지하고 그림퀴즈 점수를 0점부터 기록합니다.</p>${button('new-game','점수 초기화 · 새 게임','danger')}`,button('close-dialog','닫기'),'roster');
+  openDialog('참가자 · 게임 설정',`<p class="help-text">이름을 넣고 추가하기를 누르면 바로 등록됩니다. 이름과 소속을 고친 내용도 바로 반영됩니다.</p>
+    <div class="roster-change-notice" id="roster-manager-notice" role="status" aria-live="polite" hidden></div>
+    <section class="roster-section" aria-labelledby="roster-team-title"><div class="roster-section-heading"><h3 id="roster-team-title">팀 · 반 <span id="roster-team-count"></span></h3></div>
+      <form id="roster-team-form" class="roster-inline-form" data-roster-type="team" novalidate><label class="field-label" for="roster-new-team-name">팀 · 반 이름</label><div class="roster-input-row"><input class="input" id="roster-new-team-name" name="names" maxlength="24000" autocomplete="off" placeholder="예: 청팀, 백팀"><button class="btn primary" type="submit">추가하기</button></div></form>
+      <div class="participant-list" id="roster-team-list"></div></section>
+    <section class="roster-section" aria-labelledby="roster-person-title"><div class="roster-section-heading"><h3 id="roster-person-title">개인 <span id="roster-person-count"></span></h3></div>
+      <form id="roster-person-form" class="roster-inline-form" data-roster-type="person" novalidate><label class="field-label" for="roster-new-person-name">개인 이름</label><div class="roster-input-row"><input class="input" id="roster-new-person-name" name="names" maxlength="60000" autocomplete="off" placeholder="예: 김민수, 이지우"><button class="btn primary" type="submit">추가하기</button></div><label class="field-label" for="roster-new-person-team">소속 팀 · 반</label><select class="input" id="roster-new-person-team" name="teamId">${teamOptions()}</select></form>
+      <div class="participant-list" id="roster-person-list"></div><p class="help-text">쉼표로 구분하면 여러 명을 한 번에 추가합니다. 동명이인도 등록할 수 있습니다.</p></section>
+    <div class="word-toolbar">${button('show-removed-roster','지운 항목 복구','secondary','id="roster-manager-restore" hidden')}${button('import-roster','인물퀴즈 명단 가져오기')}</div>
+    <details class="roster-settings-details"><summary>게임 설정</summary><form id="roster-form"><p class="notice">정답 점수는 시간에 따라 자동으로 계산됩니다. 아래 점수 수정 단위는 점수판의 +/− 버튼에만 적용됩니다.</p><div class="form-grid"><label class="field-label">수동 점수 수정 단위<input class="input" name="points" type="number" min="1" max="1000" required value="${state.settings.points}"></label><label class="field-label">제한 시간 (초, 0은 제한 없음)<input class="input" name="timerSeconds" type="number" min="0" max="3600" required value="${state.settings.timerSeconds}"></label></div><label class="check-row"><input type="checkbox" name="linkTeam" ${state.settings.linkTeam?'checked':''}>개인 정답 점수를 소속 팀에도 더하기</label><label class="check-row"><input type="checkbox" name="touch" ${ui.touch!==false?'checked':''}>손가락으로도 그리기 (터치 방식 전자칠판 포함)</label><button type="submit" class="btn primary">게임 설정 적용</button></form><p class="help-text">새 게임은 명단을 유지하고 점수를 0점부터 기록합니다.</p>${button('new-game','점수 초기화 · 새 게임','danger')}</details>`,button('close-dialog','닫기','primary'),'roster');
+  renderRosterLists();$('#roster-new-team-name').focus();
 }
 function saveRoster(form) {
-  const fd=new FormData(form);
-  const teams=state.teams.map(t=>({...t,name:$$('[data-team-id]',form).find(i=>i.dataset.teamId===t.id).value.trim()}));
-  const names=String(fd.get('newTeams')).split(/[\n,]+/).map(s=>s.trim()).filter(Boolean);
-  const palette=['#3764f4','#13a58f','#b45cdf','#e68c28','#e05d83','#4e83a5'];
-  for(const name of names) { if(!teams.some(t=>t.name===name)) teams.push({id:makeDrawId('team'),name,color:palette[teams.length%palette.length]}); }
-  if(teams.length>100) throw new Error('팀은 100개까지 등록해 주세요.');
-  const people=state.people.map(p=>({...p,name:$$('[data-person-id]',form).find(i=>i.dataset.personId===p.id).value.trim(),teamId:$$('[data-person-team]',form).find(i=>i.dataset.personTeam===p.id).value}));
-  for(const name of String(fd.get('newPeople')).split(/[\n,]+/).map(s=>s.trim()).filter(Boolean)) people.push({id:makeDrawId('person'),name,teamId:String(fd.get('newPeopleTeam'))});
-  if(people.length>500) throw new Error('개인 참가자는 500명까지 등록해 주세요.');
-  const settings={points:Number(fd.get('points')),timerSeconds:Number(fd.get('timerSeconds')),linkTeam:fd.has('linkTeam')};
-  state=normalizeDrawState({...state,teams,people,settings});
-  draw.setTouchEnabled(fd.has('touch')); writeJSON('gureo-ui.v1',{touch:fd.has('touch')});
-  changed(); closeDialog(); toast('참가자와 설정을 저장했습니다.');
+  const fd=new FormData(form),settings={points:Number(fd.get('points')),timerSeconds:Number(fd.get('timerSeconds')),linkTeam:fd.has('linkTeam')};
+  state=normalizeDrawState({...state,settings});
+  draw.setTouchEnabled(fd.has('touch'));writeJSON('gureo-ui.v1',{touch:fd.has('touch')});
+  changed();toast('게임 설정을 적용했습니다.');
 }
 function importRoster() {
   const quiz=readJSON('nugu-classroom.v1',null);
@@ -5850,7 +6185,7 @@ function exportScores() {
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='그림퀴즈_누적점수.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function showHelp() {
-  openDialog('그려볼까요? 사용 안내',`<ol class="setup-steps"><li><strong>컴퓨터에서 준비:</strong> 참가자 · 설정에서 팀·반과 개인 이름, 제한 시간을 정합니다. 점수판의 반 · 팀 추가로 여러 반을 더할 수 있습니다.</li><li><strong>아이패드 연결:</strong> 컴퓨터의 아이패드 연결 버튼을 누르고 QR 코드를 스캔합니다. 두 기기의 6자리 번호가 같으면 컴퓨터에서 연결을 허용합니다.</li><li><strong>제시어 확인:</strong> 아이패드에서 제시어 보기를 누릅니다. 제시어 설정에서 분야, 내 제시어 목록, 이번 문제를 직접 지정할 수 있습니다.</li><li><strong>그림과 정답:</strong> 전자칠판에 첫 선을 그리거나 문제 시작을 누르면 점수 시간이 시작됩니다. 정답이 나오면 아이패드에서 맞힌 개인이나 팀을 선택하세요. 100점부터 10초마다 10점씩 줄어들며 최소 10점이 자동으로 더해집니다. 잠시 멈춤을 누르면 시간과 점수 감소가 함께 멈춥니다.</li><li><strong>색과 저장:</strong> 기본 16색이나 직접 고른 색을 사용합니다. 오른쪽 버튼은 누르는 동안 지우개로 쓰며, PNG 저장으로 흰 배경 그림 파일을 받습니다.</li><li><strong>게임 종료:</strong> 최종 순위와 시상 화면을 모두에게 표시합니다. 게임 계속하기로 돌아오거나 명단을 유지한 새 게임을 시작할 수 있습니다.</li><li><strong>다음 문제:</strong> 잘못 고른 정답자는 취소할 수 있습니다. 다음 문제로 넘어가면 그림과 시간이 새로 준비됩니다.</li></ol><div class="notice">컴퓨터 화면을 전자칠판에 복제해도 제시어는 나오지 않습니다. 아이패드 자체는 화면 공유하지 마세요. 제시어는 30초 뒤, 앱 전환·화면 잠금·연결 끊김 때 자동으로 가려집니다.</div><p class="help-text">${esc(CONNECTION_HELP)} 컴퓨터 그림판과 수동 점수 기능은 연결 없이도 사용할 수 있습니다.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('close-dialog','알겠어요','primary'),'help');
+  openDialog('그려볼까요? 사용 안내',`<ol class="setup-steps"><li><strong>컴퓨터에서 준비:</strong> 참가자 · 설정에서 팀·반과 개인 이름, 제한 시간을 정합니다. 점수판에서 팀·반 또는 개인을 고르고 이름을 입력한 뒤 추가하기를 누르면 바로 등록됩니다. 각 이름 옆 지우기로 빼고 지운 항목에서 복구할 수 있습니다.</li><li><strong>아이패드 연결:</strong> 컴퓨터의 아이패드 연결 버튼을 누르고 QR 코드를 스캔합니다. 두 기기의 6자리 번호가 같으면 컴퓨터에서 연결을 허용합니다.</li><li><strong>제시어 확인:</strong> 아이패드에서 제시어 보기를 누릅니다. 제시어 설정에서 분야, 내 제시어 목록, 이번 문제를 직접 지정할 수 있습니다.</li><li><strong>그림과 정답:</strong> 전자칠판에 첫 선을 그리거나 문제 시작을 누르면 점수 시간이 시작됩니다. 정답이 나오면 아이패드에서 맞힌 개인이나 팀을 선택하세요. 100점부터 10초마다 10점씩 줄어들며 최소 10점이 자동으로 더해집니다. 잠시 멈춤을 누르면 시간과 점수 감소가 함께 멈춥니다.</li><li><strong>색과 저장:</strong> 기본 16색이나 직접 고른 색을 사용합니다. 오른쪽 버튼은 누르는 동안 지우개로 쓰며, PNG 저장으로 흰 배경 그림 파일을 받습니다.</li><li><strong>게임 종료:</strong> 최종 순위와 시상 화면을 모두에게 표시합니다. 게임 계속하기로 돌아오거나 명단을 유지한 새 게임을 시작할 수 있습니다.</li><li><strong>다음 문제:</strong> 잘못 고른 정답자는 취소할 수 있습니다. 다음 문제로 넘어가면 그림과 시간이 새로 준비됩니다.</li></ol><div class="notice">컴퓨터 화면을 전자칠판에 복제해도 제시어는 나오지 않습니다. 아이패드 자체는 화면 공유하지 마세요. 제시어는 30초 뒤, 앱 전환·화면 잠금·연결 끊김 때 자동으로 가려집니다.</div><p class="help-text">${esc(CONNECTION_HELP)} 컴퓨터 그림판과 수동 점수 기능은 연결 없이도 사용할 수 있습니다.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('close-dialog','알겠어요','primary'),'help');
 }
 function requestNext() {
   const current=isController?remoteState:state;
@@ -5861,7 +6196,7 @@ function requestNext() {
 function performNext() { closeDialog(); hideSecret(); if(isController) sendCommand('next'); else newRound(); }
 async function handleAction(action,el) {
   const active=isController?remoteState:state;
-  const lockedActions=['tool','color','draw-undo','draw-redo','clear-drawing','timer','timer-reset','manual-winner','manual-target-tab','award','undo-winner','adjust','next','confirm-next','word-settings','apply-direct-word','reroll-word','add-teams','roster','import-roster'];
+  const lockedActions=['tool','color','draw-undo','draw-redo','clear-drawing','timer','timer-reset','manual-winner','manual-target-tab','award','undo-winner','adjust','next','confirm-next','word-settings','apply-direct-word','reroll-word','add-teams','roster','import-roster','remove-roster','restore-roster','show-removed-roster'];
   if(active?.endedAt&&lockedActions.includes(action))throw new Error('게임이 종료되었습니다. 결과 화면에서 게임 계속하기를 눌러 주세요.');
   switch(action) {
     case 'close-dialog':closeDialog();break;
@@ -5883,6 +6218,9 @@ async function handleAction(action,el) {
     case 'fill-team-range':fillTeamRange();break;
     case 'copy-invite':try{await navigator.clipboard.writeText($('#invite-url').value);toast('초대 주소를 복사했습니다.');}catch{$('#invite-url').select();toast('주소를 선택했습니다. 복사해 주세요.');}break;
     case 'roster':showRoster();break;
+    case 'remove-roster':removeNameImmediately(el.dataset.type,el.dataset.id);break;
+    case 'restore-roster':restoreNameImmediately(el.dataset.entryId);break;
+    case 'show-removed-roster':showRemovedRoster();break;
     case 'import-roster':importRoster();break;
     case 'fullscreen':try { if(document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { toast('브라우저의 전체 화면 기능을 이용해 주세요.'); }break;
     case 'tool':penTool=el.dataset.tool;draw.setTool(penTool);$$('[data-action="tool"]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===penTool);b.setAttribute('aria-pressed',String(b.dataset.tool===penTool));});break;
@@ -5920,11 +6258,12 @@ document.addEventListener('click',event=>{
 });
 document.addEventListener('pointerdown',()=>{if(isController||link?.connected||link?.audience?.length)keepScreenAwake();},{passive:true});
 document.addEventListener('submit',event=>{
-  if(!['roster-form','word-form','join-form','add-teams-form'].includes(event.target.id))return;
+  if(!['roster-form','word-form','join-form','add-teams-form','quick-roster-form','roster-team-form','roster-person-form'].includes(event.target.id))return;
   event.preventDefault();
   try {
-    if(!isController&&!isAudience&&state.endedAt&&['roster-form','add-teams-form'].includes(event.target.id))throw new Error('게임을 계속한 뒤 참가자를 변경해 주세요.');
+    if(!isController&&!isAudience&&state.endedAt&&['roster-form','add-teams-form','quick-roster-form','roster-team-form','roster-person-form'].includes(event.target.id))throw new Error('게임을 계속한 뒤 참가자를 변경해 주세요.');
     if(event.target.id==='roster-form')saveRoster(event.target);
+    if(['quick-roster-form','roster-team-form','roster-person-form'].includes(event.target.id))addNamesImmediately(event.target);
     if(event.target.id==='add-teams-form')saveAddedTeams(event.target);
     if(event.target.id==='word-form'){saveWordPreferences();closeDialog();toast('다음 문제부터 새 제시어 설정을 사용합니다.');}
     if(event.target.id==='join-form'){boardId=$('#board-code').value.trim().toLowerCase();const nextHash=`#control=${encodeURIComponent(boardId)}`;if(location.hash===nextHash)startControllerLink();else location.hash=nextHash;}
@@ -5944,7 +6283,7 @@ window.addEventListener('blur',()=>{if(isController)hideSecret();});
 window.addEventListener('pagehide',()=>{if(isController)hideSecret();else saveDrawing();});
 window.addEventListener('hashchange',()=>location.reload());
 $('#pen-width').addEventListener('input',event=>{draw.setWidth(Number(event.target.value));$('#width-value').textContent=event.target.value;});
-document.addEventListener('change',event=>{if(event.target.id==='invite-role')updateInvite();});
+document.addEventListener('change',event=>{if(event.target.id==='invite-role')updateInvite();if(!isController&&!isAudience&&event.target.dataset.rosterField){try{updateNameImmediately(event.target);}catch(error){toast(error.message);}}});
 
 if(isAudience){
   initAudience({boardId:hash.get('watch')||hash.get('team'),role:hash.has('team')?'team':'spectator',teamId:hash.get('id')||''});
