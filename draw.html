@@ -617,7 +617,8 @@ body.modal-open { overflow: hidden; }
     <div class="draw-header-actions" id="board-header-actions" hidden>
       <button class="btn secondary" data-action="roster"><span data-icon="users"></span>참가자 · 설정</button>
       <button class="btn secondary" data-action="fullscreen"><span data-icon="expand"></span>전체 화면</button>
-      <button class="btn secondary" data-action="invite">다른 반 초대 <span id="audience-count">0</span></button>
+      <button class="btn primary" data-action="copy-room-invite">참가 주소 복사</button>
+      <button class="btn secondary" data-action="invite">참가 QR · 연결 <span id="audience-count">0</span></button>
       <button class="btn primary" data-action="pair"><span data-icon="tablet"></span><span id="pair-button-label">아이패드 연결</span></button>
       <button class="btn secondary" data-action="end-game" id="board-end-game"><span data-icon="trophy"></span>게임 종료</button>
       <button class="btn secondary" data-action="show-results" id="board-results-button" hidden><span data-icon="trophy"></span>결과 다시 보기</button>
@@ -720,7 +721,7 @@ body.modal-open { overflow: hidden; }
       <p class="help-text">연결 서버는 그림·점수·제출 답안을 잠시 전달합니다. 제시어 자체는 이 아이패드에만 보관합니다. 앱을 잠시 벗어나면 제시어가 자동으로 가려집니다.</p>
     </div>
   </main>
-  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.14 참가자 관리 개선</p>
+  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.15 실시간 그림 · 간편 참가 개선</p>
 </div>
 <dialog class="modal" id="app-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
@@ -3697,7 +3698,7 @@ function normalizeStrokes(value) {
  * in [0, 1] and pressure in [0, 1]. No storage or network access is performed.
  */
 class DrawingBoard {
-  constructor(canvas, { onChange, onDraw, onPreview } = {}) {
+  constructor(canvas, { onChange, onDraw, onPreview, previewIntervalMs = 16 } = {}) {
     if (!canvas || typeof canvas.getContext !== 'function') throw new Error('그림판 canvas가 필요합니다.');
     this.canvas = canvas;
     this.context = canvas.getContext('2d', { alpha: true });
@@ -3712,6 +3713,7 @@ class DrawingBoard {
     this._readOnly = false;
     this._previewTimer = 0;
     this._previewLastAt = -Infinity;
+    this._previewInterval = Number.isFinite(Number(previewIntervalMs)) ? clamp(Number(previewIntervalMs), 16, 250) : 16;
     this._pointerId = null;
     this._pointerType = '';
     this._tool = 'pen';
@@ -3726,6 +3728,7 @@ class DrawingBoard {
     this._resizeFrame = 0;
     this._destroyed = false;
     this._baseDirty = true;
+    this._baseStrokeCount = 0;
     this._document = canvas.ownerDocument;
     this._window = this._document.defaultView;
     this._base = this._document.createElement('canvas');
@@ -3823,7 +3826,7 @@ class DrawingBoard {
     this._strokes.push(next);
     this._redo = [];
     this._remotePreview = null;
-    this._changed();
+    this._changed(false);
   }
 
   undo() {
@@ -3839,7 +3842,7 @@ class DrawingBoard {
     if (this._destroyed || this._active || !this._redo.length) return false;
     if (this._strokes.length >= MAX_STROKES) return false;
     this._strokes.push(this._redo.pop());
-    this._changed();
+    this._changed(false);
     return true;
   }
 
@@ -4060,17 +4063,17 @@ class DrawingBoard {
     if (commit && stroke.points.length) {
       this._strokes.push(stroke);
       this._redo = [];
-      this._baseDirty = true;
     }
     this._requestRender();
-    // Completion clears a spectator's ghost immediately, outside throttling.
-    this.onPreview?.(null);
+    // Deliver the committed stroke before clearing its transient preview. A
+    // slower connection can split these packets across separate responses.
     if (notify) this.onChange();
+    this.onPreview?.(null);
   }
 
   _queuePreview() {
     if (!this.onPreview || !this._active || this._readOnly || this._destroyed) return;
-    const remaining = 100 - (this._window.performance.now() - this._previewLastAt);
+    const remaining = this._previewInterval - (this._window.performance.now() - this._previewLastAt);
     if (remaining <= 0) {
       if (this._previewTimer) this._window.clearTimeout(this._previewTimer);
       this._previewTimer = 0;
@@ -4085,7 +4088,7 @@ class DrawingBoard {
 
   _emitPreview() {
     if (!this.onPreview || !this._active || this._readOnly || this._destroyed) return;
-    if (this._window.performance.now() - this._previewLastAt < 100) {
+    if (this._window.performance.now() - this._previewLastAt < this._previewInterval) {
       this._queuePreview();
       return;
     }
@@ -4093,8 +4096,8 @@ class DrawingBoard {
     this.onPreview(copyStroke(this._active));
   }
 
-  _changed() {
-    this._baseDirty = true;
+  _changed(rebuild = true) {
+    if (rebuild) this._baseDirty = true;
     this._requestRender();
     this.onChange();
   }
@@ -4110,12 +4113,18 @@ class DrawingBoard {
   _render() {
     const scaleX = this.canvas.width / this._cssWidth;
     const scaleY = this.canvas.height / this._cssHeight;
-    if (this._baseDirty) {
+    if (this._baseDirty || this._baseStrokeCount !== this._strokes.length) {
       const base = this._baseContext;
-      base.setTransform(1, 0, 0, 1, 0, 0);
-      base.clearRect(0, 0, this._base.width, this._base.height);
+      if (this._baseDirty) {
+        base.setTransform(1, 0, 0, 1, 0, 0);
+        base.clearRect(0, 0, this._base.width, this._base.height);
+        this._baseStrokeCount = 0;
+      }
       base.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-      for (const stroke of this._strokes) this._renderStroke(base, stroke);
+      // Appending a live line should not repaint the entire classroom drawing.
+      // Undo, import, clear and resize mark the base dirty and still rebuild it.
+      for (let index = this._baseStrokeCount; index < this._strokes.length; index++) this._renderStroke(base, this._strokes[index]);
+      this._baseStrokeCount = this._strokes.length;
       this._baseDirty = false;
     }
     const context = this.context;
@@ -4168,7 +4177,12 @@ const MAX_QUEUE_BYTES = 32 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 10000;
 const OFFLINE_MS = 30000;
+const ACTIVE_POLL_MS = 180;
+const IDLE_POLL_MS = 500;
+const HIDDEN_POLL_MS = 1500;
+const WAKE_RESTART_MS = 1000;
 const encoder = new TextEncoder();
+const monotonicNow = () => globalThis.performance?.now?.() ?? Date.now();
 
 function relayError(type, message, status = 0) {
   const error = new Error(message); error.type = type; error.status = status; return error;
@@ -4233,8 +4247,19 @@ class RelayPeer extends Emitter {
     this._token = ''; this._cursor = 0; this._connections = new Map(); this._connectPromise = null; this._pendingConnection = null;
     this._queue = []; this._queueBytes = 0; this._batch = null; this._flushing = false; this._polling = false;
     this._pollTimer = null; this._sendTimer = null; this._failureTimer = null;
-    this._failures = new Map(); this._requests = new Set(); this._sleeps = new Map();
-    this._wake = () => { if (!this.destroyed && this.open) { this._schedulePoll(0); this._scheduleFlush(0); } };
+    this._failures = new Map(); this._requests = new Map(); this._sleeps = new Map();
+    this._eventsMethod = 'POST';
+    this._wake = () => {
+      if (this.destroyed || globalThis.document?.hidden) return;
+      // Safari can leave a pre-sleep fetch pending when the page becomes visible.
+      // Reuse the same credentials, batch ID and cursor while restarting only stale requests.
+      for (const [controller, startedAt] of this._requests) if (monotonicNow() - startedAt >= WAKE_RESTART_MS) {
+        controller._relayWake = true; controller.abort();
+      }
+      for (const [timer, resolve] of this._sleeps) { clearTimeout(timer); resolve(); }
+      this._sleeps.clear();
+      if (this.open) { this._schedulePoll(0); this._scheduleFlush(0); }
+    };
     this._pagehide = event => { if (!event.persisted) this.destroy(); };
     globalThis.addEventListener?.('online', this._wake);
     globalThis.addEventListener?.('pageshow', this._wake);
@@ -4245,7 +4270,7 @@ class RelayPeer extends Emitter {
 
   async _request(path, { method = 'GET', body, auth = true, keepalive = false } = {}) {
     if (this.destroyed && !keepalive) throw relayError('disconnected', '연결이 종료됐습니다.');
-    const controller = new AbortController(); this._requests.add(controller);
+    const controller = new AbortController(); this._requests.set(controller, monotonicNow());
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
       const headers = {};
@@ -4265,6 +4290,7 @@ class RelayPeer extends Emitter {
       if (!result || typeof result !== 'object' || Array.isArray(result)) throw relayError('server-error', '연결 서버의 응답 형식이 올바르지 않습니다.', 422);
       return result;
     } catch (error) {
+      if (controller._relayWake && !this.destroyed) throw relayError('wake-retry', '중단된 연결을 다시 확인하고 있습니다.');
       if (error?.type) throw error;
       throw relayError('network', '인터넷 연결을 확인해 주세요. 잠시 뒤 자동으로 다시 연결합니다.');
     } finally { clearTimeout(timeout); this._requests.delete(controller); }
@@ -4299,6 +4325,7 @@ class RelayPeer extends Emitter {
       try { const result = await task(); this._healthy(lane); return result; }
       catch (error) {
         if (this.destroyed || !this._retryable(error)) { this._healthy(lane); throw error; }
+        if (error.type === 'wake-retry') continue;
         this._noteFailure(lane); await this._sleep(Math.min(5000, 250 * 2 ** Math.min(attempt++, 5)));
       }
     }
@@ -4342,19 +4369,27 @@ class RelayPeer extends Emitter {
     return conn;
   }
 
-  _pollDelay() { return globalThis.document?.hidden ? 2500 : this.kind === 'board' ? 500 : 700; }
+  _pollDelay() { return globalThis.document?.hidden ? HIDDEN_POLL_MS : (this._connections.size || this._pendingConnection ? ACTIVE_POLL_MS : IDLE_POLL_MS); }
   _schedulePoll(delay = this._pollDelay()) {
     if (this.destroyed || !this.open || this._polling) return;
     clearTimeout(this._pollTimer); this._pollTimer = setTimeout(() => { this._pollTimer = null; this._poll(); }, delay);
   }
   async _poll() {
     if (this.destroyed || !this.open || this._polling) return;
-    this._polling = true; let nextDelay = this._pollDelay();
+    this._polling = true; const startedAt = monotonicNow(); let drain = false;
     try {
       // The client's connect response installs its connection before any early host data is dispatched.
       if (this._connectPromise) await this._connectPromise;
       if (this.destroyed) return;
-      const result = await this._retry('poll', () => this._request(`/v1/peers/${this.id}/events?after=${this._cursor}`));
+      const result = await this._retry('poll', async () => {
+        // Keep the URL stable so cross-origin preflight permission can be reused.
+        // Older relay deployments accept GET only during a rolling update.
+        if (this._eventsMethod === 'POST') {
+          try { return await this._request(`/v1/peers/${this.id}/events`, { method: 'POST', body: { after: this._cursor } }); }
+          catch (error) { if (error.status !== 405) throw error; this._eventsMethod = 'GET'; }
+        }
+        return this._request(`/v1/peers/${this.id}/events?after=${this._cursor}`);
+      });
       if (!Array.isArray(result.events) || result.events.length > 100 || !Number.isSafeInteger(result.cursor) || result.cursor < this._cursor || typeof result.hasMore !== 'boolean') throw relayError('server-error', '연결 자료의 순서가 올바르지 않습니다.', 422);
       const before = this._cursor; let last = before;
       for (const event of result.events) {
@@ -4366,9 +4401,13 @@ class RelayPeer extends Emitter {
         last = event.seq; this._cursor = event.seq;
       }
       this._cursor = result.cursor;
-      if (result.hasMore) nextDelay = 0;
+      drain = result.hasMore;
     } catch (error) { if (!this.destroyed) this._fatal(error); }
-    finally { this._polling = false; if (!this.destroyed) this._schedulePoll(nextDelay); }
+    finally {
+      this._polling = false;
+      // The interval is measured from request start, not added after network latency.
+      if (!this.destroyed) this._schedulePoll(drain ? 0 : Math.max(0, this._pollDelay() - (monotonicNow() - startedAt)));
+    }
   }
 
   async _dispatch(event) {
@@ -4393,15 +4432,33 @@ class RelayPeer extends Emitter {
     if (!safe.value || typeof safe.value !== 'object' || Array.isArray(safe.value)) throw relayError('message-too-big', '전송할 메시지 형식이 올바르지 않습니다.');
     const packet = { connectionId: conn.connectionId, data: safe.value };
     const bytes = encoder.encode(JSON.stringify(packet)).byteLength + 1;
+    this._coalescePreview(conn.connectionId, safe.value);
     if (this._queueBytes + bytes > MAX_QUEUE_BYTES || this._queue.length >= 8192) throw relayError('message-too-big', '보내는 자료가 밀려 있습니다. 연결을 확인하고 잠시 뒤 다시 시도해 주세요.');
     this._queue.push({ kind: 'data', packet, bytes }); this._queueBytes += bytes; this._scheduleFlush();
+  }
+  _coalescePreview(connectionId, data) {
+    if (this.kind !== 'board' || data.kind !== 'drawing' || !['preview', 'append', 'clear', 'snapshot'].includes(data.op)) return;
+    const locked = this._batch?.count || 0;
+    // A preview contains the entire current stroke. Sending superseded previews
+    // just makes the audience replay old pen positions on a slower connection.
+    // Never rewrite a batch that might already have committed, or cross a durable
+    // message/chunk for this recipient; retry and drawing order must stay exact.
+    for (let index = this._queue.length - 1; index >= locked; index--) {
+      const item = this._queue[index];
+      if ((item.packet?.connectionId || item.connectionId) !== connectionId) continue;
+      const prior = item.packet?.data;
+      if (item.kind !== 'data' || prior?.kind !== 'drawing' || prior.op !== 'preview') break;
+      if (data.op === 'preview' && prior.revision !== data.revision) break;
+      this._queue.splice(index, 1); this._queueBytes -= item.bytes;
+    }
   }
   _enqueueClose(connectionId) {
     if (this.destroyed) return;
     this._queue.push({ kind: 'close', connectionId, bytes: 0 }); this._scheduleFlush();
   }
-  _scheduleFlush(delay = 100) {
-    if (this.destroyed || !this.open || !this._queue.length || this._flushing || this._sendTimer) return;
+  _scheduleFlush(delay = 16) {
+    if (this.destroyed || !this.open || !this._queue.length || this._flushing) return;
+    if (this._sendTimer) { if (delay !== 0) return; clearTimeout(this._sendTimer); }
     this._sendTimer = setTimeout(() => { this._sendTimer = null; this._flush(); }, delay);
   }
   _makeBatch() {
@@ -4441,7 +4498,7 @@ class RelayPeer extends Emitter {
     if (this.destroyed) return;
     this.destroyed = true; this.open = false; this.disconnected = true;
     clearTimeout(this._pollTimer); clearTimeout(this._sendTimer); clearTimeout(this._failureTimer);
-    for (const controller of this._requests) controller.abort(); this._requests.clear();
+    for (const controller of this._requests.keys()) controller.abort(); this._requests.clear();
     for (const [timer, resolve] of this._sleeps) { clearTimeout(timer); resolve(); } this._sleeps.clear();
     globalThis.removeEventListener?.('online', this._wake);
     globalThis.removeEventListener?.('pageshow', this._wake);
@@ -4460,6 +4517,358 @@ class RelayPeer extends Emitter {
 
 return { RelayPeer };
 })();
+const DrawFast = (() => {
+/** Optional direct drawing transport. Approval, scoring and answers stay on HTTPS. */
+const PROTOCOL = 1;
+const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
+const MAX_FRAME_BYTES = 8192;
+const CHUNK_CHARS = 2300;
+const MAX_PENDING_BYTES = 4 * 1024 * 1024;
+const BUFFER_HIGH = 64 * 1024;
+const PREVIEW_BUFFER = 32 * 1024;
+const HEARTBEAT_MS = 750;
+const SILENCE_MS = 2800;
+const SETUP_MS = 12000;
+const PARTS_MS = 10000;
+const SESSION = /^[a-f\d]{32}$/;
+const DRAWING_OPS = new Set(['snapshot', 'append', 'clear', 'preview']);
+const ERROR_NAMES = new Set(['Error', 'TypeError', 'SyntaxError', 'InvalidStateError', 'OperationError', 'NotSupportedError', 'SecurityError', 'AbortError', 'NetworkError', 'NotAllowedError']);
+const FRAME_REASONS = new Set(['frame', 'preview', 'drawing', 'gap', 'interleaved', 'part', 'part-start', 'part-order', 'size']);
+const encoder = new TextEncoder();
+const now = () => globalThis.performance?.now?.() ?? Date.now();
+const bytes = value => encoder.encode(value).byteLength;
+const object = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
+const sequence = value => Number.isSafeInteger(value) && value > 0;
+const drawing = value => object(value) && value.kind === 'drawing' && DRAWING_OPS.has(value.op) && Number.isSafeInteger(value.revision) && value.revision >= 0;
+function invoke(callback, ...args) { try { callback?.(...args); } catch { /* UI callbacks do not own the channel. */ } }
+function randomSession() {
+  return [...crypto.getRandomValues(new Uint8Array(16))].map(value => value.toString(16).padStart(2, '0')).join('');
+}
+function candidate(value) {
+  if (value === null) return null;
+  if (!object(value) || typeof value.candidate !== 'string' || value.candidate.length > 2048) throw new Error('candidate');
+  if (value.sdpMid != null && (typeof value.sdpMid !== 'string' || value.sdpMid.length > 100)) throw new Error('candidate');
+  if (value.sdpMLineIndex != null && (!Number.isInteger(value.sdpMLineIndex) || value.sdpMLineIndex < 0 || value.sdpMLineIndex > 64)) throw new Error('candidate');
+  if (value.usernameFragment != null && (typeof value.usernameFragment !== 'string' || value.usernameFragment.length > 256)) throw new Error('candidate');
+  return { candidate: value.candidate, sdpMid: value.sdpMid ?? null, sdpMLineIndex: value.sdpMLineIndex ?? null,
+    ...(value.usernameFragment == null ? {} : { usernameFragment: value.usernameFragment }) };
+}
+
+class FastDrawingLink {
+  constructor({ initiator = false, sendSignal, onDrawing, onStatus, onReady, onFallback, onLatency } = {}) {
+    this.initiator = Boolean(initiator);
+    this.callbacks = { sendSignal, onDrawing, onStatus, onReady, onFallback, onLatency };
+    this._pc = null; this._reliable = null; this._preview = null;
+    this._started = false; this._destroyed = false; this._failed = false; this._ready = false;
+    this._generation = 0; this._session = ''; this._retired = new Set(); this._signalChain = Promise.resolve();
+    this._setupTimer = null; this._heartbeatTimer = null; this._candidateTimer = null; this._retryTimer = null; this._retryRemaining = 1; this._partial = null;
+    this._outgoingCandidates = []; this._localCandidateCount = 0; this._remoteCandidateCount = 0; this._descriptionSent = false;
+    this._queue = []; this._queueBytes = 0; this._sendSequence = 0; this._receiveSequence = 0;
+    this._previewSequence = 0; this._receivedPreviewSequence = 0; this._pingSequence = 0; this._pings = new Map(); this._lastPongAt = 0;
+  }
+  get connected() {
+    return !this._destroyed && !this._failed && this._ready && this._reliable?.readyState === 'open' && !['failed', 'closed', 'disconnected'].includes(this._pc?.connectionState);
+  }
+  _status(mode, reason = '') { queueMicrotask(() => { if (!this._destroyed) invoke(this.callbacks.onStatus, mode, reason); }); }
+  _diagnose(stage, reason, error) {
+    const state = (value, allowed) => allowed.includes(value) ? value : value == null ? 'none' : 'unknown';
+    // Only fixed stage labels, standard state enums and counts belong here.
+    // Never include SDP, candidates, IP addresses, tokens, IDs or error text.
+    console.warn('[그림 전송 진단] ' + JSON.stringify({
+      stage, reason, errorName: error ? ERROR_NAMES.has(error.name) ? error.name : 'unknown' : null,
+      signalingState: state(this._pc?.signalingState, ['stable', 'have-local-offer', 'have-remote-offer', 'have-local-pranswer', 'have-remote-pranswer', 'closed']),
+      iceConnectionState: state(this._pc?.iceConnectionState, ['new', 'checking', 'connected', 'completed', 'failed', 'disconnected', 'closed']),
+      connectionState: state(this._pc?.connectionState, ['new', 'connecting', 'connected', 'disconnected', 'failed', 'closed']),
+      localCandidateCount: this._localCandidateCount, remoteCandidateCount: this._remoteCandidateCount,
+    }));
+  }
+  _current(pc, generation) { return !this._destroyed && !this._failed && this._pc === pc && this._generation === generation; }
+  start() {
+    if (this._started || this._destroyed) return this;
+    this._started = true;
+    if (typeof globalThis.RTCPeerConnection !== 'function' || !globalThis.crypto?.getRandomValues) { this._fail('createpeer', 'unsupported-browser'); return this; }
+    try {
+      if (this.initiator) this._session = randomSession();
+      this._createPeer();
+      if (this.initiator) this._makeOffer();
+    } catch (error) { this._fail('createpeer', 'construction-failed', error); }
+    return this;
+  }
+  _createPeer() {
+    this._failed = false;
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] });
+    this._pc = pc; this._failed = false;
+    const generation = ++this._generation;
+    this._status('connecting');
+    this._setupTimer = setTimeout(() => { if (this._current(pc, generation) && !this.connected) this._fail('setup-timeout', this._session ? 'direct-route-not-open' : 'offer-not-received'); }, SETUP_MS);
+    pc.onicecandidate = event => {
+      if (!this._current(pc, generation) || this._localCandidateCount >= 64) return;
+      try {
+        const value = event.candidate?.toJSON?.() ?? event.candidate ?? null;
+        this._outgoingCandidates.push(candidate(value)); this._localCandidateCount++;
+        this._scheduleCandidates();
+      } catch { /* An unusable candidate does not invalidate other routes. */ }
+    };
+    pc.onconnectionstatechange = () => {
+      if (this._current(pc, generation) && ['failed', 'closed', 'disconnected'].includes(pc.connectionState)) this._fail('connection-state', pc.connectionState);
+    };
+    pc.ondatachannel = event => {
+      if (!this._current(pc, generation)) { try { event.channel.close(); } catch {} return; }
+      this._attach(event.channel, pc, generation);
+    };
+    if (this.initiator) {
+      this._attach(pc.createDataChannel('gureo-drawing', { ordered: true }), pc, generation);
+      this._attach(pc.createDataChannel('gureo-preview', { ordered: false, maxRetransmits: 0 }), pc, generation);
+    }
+  }
+  async _makeOffer() {
+    const pc = this._pc, generation = this._generation;
+    try {
+      const offer = await pc.createOffer();
+      if (!this._current(pc, generation)) return;
+      await pc.setLocalDescription(offer);
+      if (!this._current(pc, generation)) return;
+      this._sendDescription(pc.localDescription || offer);
+    } catch (error) { if (this._current(pc, generation)) this._fail('offer', 'negotiation-failed', error); }
+  }
+  _sendSignal(value) {
+    if (this._destroyed || this._failed || !this._session) return false;
+    try {
+      if (this.callbacks.sendSignal?.({ kind: 'drawing-signal', protocol: PROTOCOL, session: this._session, ...value }) === false) { this._fail('signal-send', 'https-rejected'); return false; }
+      return true;
+    } catch (error) { this._fail('signal-send', 'send-exception', error); return false; }
+  }
+  _sendDescription(description) {
+    if (this._sendSignal({ description: { type: description.type, sdp: description.sdp } })) {
+      this._descriptionSent = true; this._scheduleCandidates();
+    }
+  }
+  _scheduleCandidates() {
+    if (!this._descriptionSent || !this._outgoingCandidates.length || this._candidateTimer || this._destroyed || this._failed) return;
+    const generation = this._generation;
+    this._candidateTimer = setTimeout(() => {
+      this._candidateTimer = null;
+      if (this._destroyed || this._failed || generation !== this._generation) return;
+      for (const value of this._outgoingCandidates.splice(0, 8)) if (!this._sendSignal({ candidate: value })) break;
+      this._scheduleCandidates();
+    }, 16);
+  }
+  receiveSignal(message) {
+    if (this._destroyed || !object(message) || message.kind !== 'drawing-signal' || message.protocol !== PROTOCOL || !SESSION.test(message.session || '')) return false;
+    let safe;
+    try {
+      if (Object.hasOwn(message, 'description')) {
+        const value = message.description;
+        if (!object(value) || !['offer', 'answer'].includes(value.type) || typeof value.sdp !== 'string' || !value.sdp || value.sdp.length > 20000) return false;
+        if ((this.initiator && (value.type !== 'answer' || message.session !== this._session)) || (!this.initiator && value.type !== 'offer')) return false;
+        if (this._retired.has(message.session)) return false;
+        safe = { session: message.session, description: { type: value.type, sdp: value.sdp } };
+      } else if (Object.hasOwn(message, 'candidate')) safe = { session: message.session, candidate: candidate(message.candidate) };
+      else return false;
+    } catch { return false; }
+    this.start();
+    this._signalChain = this._signalChain.then(() => this._processSignal(safe)).catch(error => { if (!this._destroyed) this._fail('signal-receive', 'apply-failed', error); });
+    return true;
+  }
+  async _processSignal(message) {
+    if (this._destroyed) return;
+    if (message.description?.type === 'offer' && !this.initiator) {
+      if (this._retired.has(message.session)) return;
+      if ((this._session && this._session !== message.session) || this._failed || !this._pc) {
+        if (this._session) this._retired.add(this._session);
+        if (this._retired.size > 16) this._retired.delete(this._retired.values().next().value);
+        const wasReady = this._ready;
+        this._stopPeer(); this._session = message.session; this._createPeer();
+        if (wasReady) this._notifyFallback();
+      } else this._session = message.session;
+    }
+    if (this._failed || message.session !== this._session) return;
+    const pc = this._pc, generation = this._generation;
+    if (!pc) return;
+    try {
+      if (message.description) {
+        // Replayed signaling must not negotiate an already applied description.
+        if (pc.remoteDescription?.type === message.description.type && pc.remoteDescription?.sdp === message.description.sdp) return;
+        await pc.setRemoteDescription(message.description);
+        if (!this._current(pc, generation)) return;
+        if (!this.initiator) {
+          const answer = await pc.createAnswer();
+          if (!this._current(pc, generation)) return;
+          await pc.setLocalDescription(answer);
+          if (this._current(pc, generation)) this._sendDescription(pc.localDescription || answer);
+        }
+      } else if (this._remoteCandidateCount < 64 && pc.remoteDescription) {
+        this._remoteCandidateCount++;
+        try { await pc.addIceCandidate(message.candidate); } catch { /* Other candidates may still connect. */ }
+      }
+    } catch (error) { if (this._current(pc, generation)) this._fail(this.initiator ? 'answer' : 'offer', 'apply-failed', error); }
+  }
+  _attach(channel, pc, generation) {
+    const preview = channel?.label === 'gureo-preview';
+    if (!channel || (!preview && channel.label !== 'gureo-drawing') || (preview ? this._preview : this._reliable)) { try { channel?.close(); } catch {} return; }
+    if (preview) this._preview = channel; else this._reliable = channel;
+    channel.bufferedAmountLowThreshold = 16 * 1024;
+    channel.onbufferedamountlow = () => { if (this._current(pc, generation) && !preview) this._flush(); };
+    channel.onopen = () => {
+      if (!this._current(pc, generation) || preview || this._ready) return;
+      this._ready = true; this._lastPongAt = now(); clearTimeout(this._setupTimer); this._setupTimer = null;
+      this._heartbeatTimer = setInterval(() => this._heartbeat(), HEARTBEAT_MS);
+      queueMicrotask(() => {
+        if (!this._current(pc, generation) || !this.connected) return;
+        invoke(this.callbacks.onStatus, 'direct'); invoke(this.callbacks.onReady); this._heartbeat();
+      });
+    };
+    channel.onmessage = event => {
+      if (!this._current(pc, generation)) return;
+      try { if (preview) this._receivePreview(event.data); else this._receiveReliable(event.data); }
+      catch (error) { this._fail('receive-frame', FRAME_REASONS.has(error.message) ? error.message : 'invalid-frame', error); }
+    };
+    channel.onerror = event => { if (this._current(pc, generation)) this._fail('channel-error', preview ? 'preview-channel' : 'drawing-channel', event?.error); };
+    channel.onclose = () => { if (this._current(pc, generation)) this._fail('channel-close', preview ? 'preview-channel' : 'drawing-channel'); };
+    if (channel.readyState === 'open') queueMicrotask(channel.onopen);
+  }
+  _readFrame(raw) {
+    if (typeof raw !== 'string' || bytes(raw) > MAX_FRAME_BYTES) throw new Error('frame');
+    const frame = JSON.parse(raw);
+    if (!object(frame) || frame.v !== PROTOCOL) throw new Error('frame');
+    return frame;
+  }
+  _receivePreview(raw) {
+    const frame = this._readFrame(raw);
+    if (this.initiator || frame.t !== 'preview' || !sequence(frame.n) || !drawing(frame.data) || frame.data.op !== 'preview') throw new Error('preview');
+    if (frame.n <= this._receivedPreviewSequence) return;
+    this._receivedPreviewSequence = frame.n;
+    invoke(this.callbacks.onDrawing, frame.data);
+  }
+  _receiveReliable(raw) {
+    const frame = this._readFrame(raw);
+    if (frame.t === 'ping' && sequence(frame.id)) { this._control({ v: PROTOCOL, t: 'pong', id: frame.id }); return; }
+    if (frame.t === 'pong' && sequence(frame.id)) {
+      const sentAt = this._pings.get(frame.id);
+      if (sentAt !== undefined) {
+        this._pings.delete(frame.id); this._lastPongAt = now();
+        invoke(this.callbacks.onLatency, Math.max(0, Math.round(this._lastPongAt - sentAt)));
+      }
+      return;
+    }
+    if (this.initiator || !sequence(frame.n) || !['draw', 'part'].includes(frame.t)) throw new Error('drawing');
+    if (frame.n <= this._receiveSequence) return;
+    if (frame.n !== this._receiveSequence + 1) throw new Error('gap');
+    let data;
+    if (frame.t === 'draw') {
+      if (this._partial) throw new Error('interleaved');
+      data = frame.data;
+    } else {
+      if (!Number.isInteger(frame.i) || !Number.isInteger(frame.total) || frame.total < 2 || frame.total > 1024 || frame.i < 0 || frame.i >= frame.total || typeof frame.text !== 'string' || frame.text.length > CHUNK_CHARS) throw new Error('part');
+      if (!this._partial) {
+        if (frame.i !== 0) throw new Error('part-start');
+        this._partial = { n: frame.n, total: frame.total, next: 0, bytes: 0, text: [], timer: setTimeout(() => this._fail('receive-frame', 'snapshot-timeout'), PARTS_MS) };
+      }
+      const partial = this._partial;
+      if (partial.n !== frame.n || partial.total !== frame.total || partial.next !== frame.i) throw new Error('part-order');
+      partial.bytes += bytes(frame.text);
+      if (partial.bytes > MAX_MESSAGE_BYTES) throw new Error('size');
+      partial.text.push(frame.text); partial.next++;
+      if (partial.next !== partial.total) return;
+      data = JSON.parse(partial.text.join('')); clearTimeout(partial.timer); this._partial = null;
+    }
+    if (!drawing(data) || data.op === 'preview') throw new Error('drawing');
+    this._receiveSequence = frame.n;
+    invoke(this.callbacks.onDrawing, data);
+  }
+  send(packet) {
+    if (!this.initiator || !this.connected || !drawing(packet)) return false;
+    try {
+      if (packet.op === 'preview') {
+        if (this._preview?.readyState !== 'open') return false;
+        const text = JSON.stringify({ v: PROTOCOL, t: 'preview', n: ++this._previewSequence, data: packet });
+        if (bytes(text) > MAX_FRAME_BYTES) return false;
+        // An old transient pen position is less useful than the next one. Do
+        // not add previews to a reliable backlog or spill congestion into HTTPS.
+        if (this._preview.bufferedAmount > PREVIEW_BUFFER) return true;
+        this._preview.send(text); return true;
+      }
+      const text = JSON.stringify(packet);
+      if (bytes(text) > MAX_MESSAGE_BYTES) return false;
+      const n = this._sendSequence + 1, whole = JSON.stringify({ v: PROTOCOL, t: 'draw', n, data: packet });
+      const frames = [];
+      if (bytes(whole) <= MAX_FRAME_BYTES) frames.push(whole);
+      else {
+        const parts = [];
+        for (let start = 0; start < text.length;) {
+          let end = Math.min(start + CHUNK_CHARS, text.length);
+          // Do not split a UTF-16 surrogate pair; byte limits then agree before
+          // and after reassembly, including Korean labels and emoji.
+          if (end < text.length && text.charCodeAt(end - 1) >= 0xd800 && text.charCodeAt(end - 1) <= 0xdbff) end--;
+          parts.push(text.slice(start, end)); start = end;
+        }
+        for (let i = 0; i < parts.length; i++) frames.push(JSON.stringify({ v: PROTOCOL, t: 'part', n, i, total: parts.length, text: parts[i] }));
+      }
+      const values = frames.map(text => ({ text, bytes: bytes(text) })), size = values.reduce((sum, value) => sum + value.bytes, 0);
+      if (values.some(value => value.bytes > MAX_FRAME_BYTES) || this._queueBytes + this._reliable.bufferedAmount + size > MAX_PENDING_BYTES) { this._fail('send-frame', 'buffer-limit'); return false; }
+      this._sendSequence = n; this._queue.push(...values); this._queueBytes += size;
+      this._flush(); return this.connected;
+    } catch (error) { this._fail('send-frame', 'send-exception', error); return false; }
+  }
+  _flush() {
+    if (!this.connected) return;
+    try {
+      while (this._queue.length && this._reliable.bufferedAmount <= BUFFER_HIGH) {
+        const value = this._queue[0]; this._reliable.send(value.text); this._queue.shift(); this._queueBytes -= value.bytes;
+      }
+    } catch (error) { this._fail('send-frame', 'flush-exception', error); }
+  }
+  _control(frame) {
+    if (!this.connected || this._reliable.bufferedAmount > BUFFER_HIGH * 2) return false;
+    try { this._reliable.send(JSON.stringify(frame)); return true; } catch (error) { this._fail('heartbeat', 'send-exception', error); return false; }
+  }
+  _heartbeat() {
+    if (!this.connected) return;
+    if (now() - this._lastPongAt > SILENCE_MS) { this._fail('heartbeat', 'pong-timeout'); return; }
+    this._flush();
+    const id = ++this._pingSequence;
+    this._pings.set(id, now());
+    if (this._pings.size > 6) this._pings.delete(this._pings.keys().next().value);
+    if (!this._control({ v: PROTOCOL, t: 'ping', id })) this._pings.delete(id);
+  }
+  _notifyFallback() { queueMicrotask(() => { if (!this._destroyed && !this.connected) invoke(this.callbacks.onFallback); }); }
+  _fail(stage = 'transport', reason = 'unavailable', error = null) {
+    if (this._destroyed || this._failed) return;
+    const wasReady = this._ready;
+    this._diagnose(stage, reason, error);
+    this._failed = true; this._stopPeer(); this._failed = true; this._status('relay', stage + ':' + reason);
+    if (wasReady) {
+      this._notifyFallback();
+      // Retry a previously working route once. A network that blocks direct
+      // connections stays on HTTPS instead of entering a negotiation loop.
+      if (this.initiator && this._retryRemaining > 0) {
+        this._retryRemaining--;
+        this._retryTimer = setTimeout(() => {
+          this._retryTimer = null;
+          if (this._destroyed || !this._failed) return;
+          try { this._session = randomSession(); this._createPeer(); this._makeOffer(); } catch (error) { this._fail('createpeer', 'retry-failed', error); }
+        }, 2000);
+      }
+    }
+  }
+  _stopPeer() {
+    this._generation++; this._ready = false;
+    clearTimeout(this._setupTimer); clearTimeout(this._candidateTimer); clearTimeout(this._retryTimer); clearInterval(this._heartbeatTimer);
+    this._setupTimer = null; this._candidateTimer = null; this._retryTimer = null; this._heartbeatTimer = null;
+    if (this._partial) clearTimeout(this._partial.timer); this._partial = null;
+    const pc = this._pc, channels = [this._reliable, this._preview];
+    this._pc = null; this._reliable = null; this._preview = null;
+    for (const channel of channels) { if (channel) { channel.onopen = channel.onmessage = channel.onclose = channel.onerror = channel.onbufferedamountlow = null; try { channel.close(); } catch {} } }
+    if (pc) { pc.onicecandidate = pc.onconnectionstatechange = pc.ondatachannel = null; try { pc.close(); } catch {} }
+    this._queue = []; this._queueBytes = 0; this._sendSequence = 0; this._receiveSequence = 0;
+    this._previewSequence = 0; this._receivedPreviewSequence = 0; this._pings.clear();
+    this._outgoingCandidates = []; this._localCandidateCount = 0; this._remoteCandidateCount = 0; this._descriptionSent = false;
+  }
+  destroy() { if (this._destroyed) return; this._destroyed = true; this._stopPeer(); this._retired.clear(); }
+}
+
+return { FastDrawingLink };
+})();
 const DrawLink = (() => {
 const { RelayPeer } = DrawRelay;
 
@@ -4471,6 +4880,22 @@ const PAIRING_MS = 120000;
 const CONNECT_MS = 45000;
 const HELLO_MS = 15000;
 const CONTROL_KINDS = new Set(['hello', 'pairing', 'approved', 'denied', 'busy', 'expired', 'bye', 'transport_chunk']);
+const RESUME_TOKEN = /^[a-f\d]{64}$/;
+const AUDIENCE_REQUESTS = new Set(['sync', 'drawing-signal']);
+const resumeMemory = new Map();
+
+function resumeStorageKey(board, role, team) { return `gureo-classroom.resume.v1:${board}:${role}:${team || ''}`; }
+function readResume(key) {
+  try {
+    const value = globalThis.sessionStorage?.getItem(key);
+    if (RESUME_TOKEN.test(value || '')) return value;
+  } catch { /* Storage may be unavailable in a private browser session. */ }
+  return resumeMemory.get(key) || '';
+}
+function saveResume(key, value) {
+  if (value) resumeMemory.set(key, value); else resumeMemory.delete(key);
+  try { if (value) globalThis.sessionStorage?.setItem(key, value); else globalThis.sessionStorage?.removeItem(key); } catch {}
+}
 
 function invoke(callback, ...args) {
   if (typeof callback !== 'function') return;
@@ -4491,6 +4916,7 @@ function randomBytes(length) {
   if (!globalThis.crypto?.getRandomValues) throw new Error('HTTPS 주소에서 최신 Safari 또는 Chrome으로 열어 주세요.');
   return globalThis.crypto.getRandomValues(new Uint8Array(length));
 }
+function newResumeToken() { return [...randomBytes(32)].map(n => n.toString(16).padStart(2, '0')).join(''); }
 
 function boardId() { return 'gq-' + [...randomBytes(16)].map(value => value.toString(16).padStart(2, '0')).join(''); }
 function clientId() { return 'gqc-' + [...randomBytes(16)].map(value => value.toString(16).padStart(2, '0')).join(''); }
@@ -4593,6 +5019,7 @@ class BaseLink {
 class BoardLink extends BaseLink {
   constructor(callbacks = {}) {
     super(callbacks); this._id=''; this._active=null; this._candidates=new Map(); this._queue=[]; this._audiences=new Map(); this._startupTimer=null;
+    this._controllerToken=''; this._teamTokens=new Map();
   }
   get id() { return this._id; }
   get connected() { return !this._destroyed && !this._peer?.disconnected && Boolean(this._active?.open); }
@@ -4647,16 +5074,28 @@ class BoardLink extends BaseLink {
     if(data.kind==='bye'){this._closed(conn);this._closeLater(conn);return;}
     if(conn===this._active){if(CONTROL_KINDS.has(data.kind))return;invoke(this.callbacks.onCommand,data);return;}
     const audience=this._audiences.get(conn.peer);
-    if(audience?.conn===conn){if((audience.role==='team'||data.kind==='sync')&&!CONTROL_KINDS.has(data.kind))invoke(this.callbacks.onAudienceMessage,data,this._publicPeer(audience));return;}
+    if(audience?.conn===conn){if((audience.role==='team'||AUDIENCE_REQUESTS.has(data.kind))&&!CONTROL_KINDS.has(data.kind))invoke(this.callbacks.onAudienceMessage,data,this._publicPeer(audience));return;}
     const r=this._candidates.get(conn);if(!r)return;
     const role=data.role||'controller',teamId=role==='team'?data.teamId:'';
     if(data.kind!=='hello'||data.protocol!==PROTOCOL||(conn.metadata?.protocol!=null&&conn.metadata.protocol!==PROTOCOL)||(conn.metadata?.role&&conn.metadata.role!==role)||(role==='team'&&conn.metadata?.teamId!==teamId)||!['controller','spectator','team'].includes(role)||(role==='team'&&(typeof teamId!=='string'||!/^[-\w.:]{1,180}$/.test(teamId)))){this._rejectRecord(r,'denied','연결 형식이 맞지 않습니다. 두 기기의 주소를 다시 확인해 주세요.');return;}
     if(r.code){if(r.role!==role||r.teamId!==teamId){this._rejectRecord(r,'denied','요청한 참여 역할이 바뀌었습니다. 다시 연결해 주세요.');return;}this._sendPair(r);return;}
     r.role=role;r.teamId=teamId;clearTimeout(r.timer);
+    if(role==='team') {
+      let permitted=false;
+      try { permitted=typeof this.callbacks.canJoinTeam==='function'&&this.callbacks.canJoinTeam(teamId)===true; } catch {}
+      if(!permitted){this._rejectRecord(r,'denied','이 반은 현재 참가 명단에 없습니다. 참가할 반을 다시 골라 주세요.');return;}
+    }
+    r.resumeToken=RESUME_TOKEN.test(data.resumeToken||'')?data.resumeToken:'';
+    const expected=role==='controller'?this._controllerToken:this._teamTokens.get(teamId);
+    r.resuming=Boolean(r.resumeToken&&expected&&r.resumeToken===expected);
+    if(r.resuming) {
+      const previous=role==='controller'?this._active:[...this._audiences.values()].find(p=>p.role==='team'&&p.teamId===teamId)?.conn;
+      if(previous){this._closed(previous);this._closeLater(previous,{kind:'bye',protocol:PROTOCOL,message:'같은 기기의 새 연결로 이어졌습니다.'});}
+    }
     if(role==='controller'&&this._active){this._rejectRecord(r,'busy','출제자 아이패드가 이미 연결되어 있습니다.');return;}
     if(role!=='controller'&&this._audiences.size>=30){this._rejectRecord(r,'busy','참여 기기가 30대에 도달했습니다. 잠시 뒤 다시 연결해 주세요.');return;}
     if(role==='team'&&this.audience.some(p=>p.role==='team'&&p.teamId===teamId)){this._rejectRecord(r,'busy','이 팀의 참여 기기가 이미 연결되어 있습니다.');return;}
-    if(role==='spectator'){this._approveRecord(r);return;}
+    if(role==='spectator'||role==='team'||r.resuming){this._approveRecord(r);return;}
     try{r.code=pairingCode();}catch(error){this._rejectRecord(r,'denied',error.message);return;}
     this._queue.push(r);r.timer=setTimeout(()=>this._rejectRecord(r,'expired','연결 승인 시간이 지났습니다. 다시 연결해 주세요.'),PAIRING_MS);
     if(!this._sendPair(r)){this._rejectRecord(r,'denied','연결 코드를 보내지 못했습니다. 다시 연결해 주세요.');return;}
@@ -4679,7 +5118,14 @@ class BoardLink extends BaseLink {
     if(r.role!=='controller'&&(this._audiences.size>=30||this._audiences.has(r.peerId))){this._rejectRecord(r,'busy','참여 기기를 더 연결할 수 없습니다.');return false;}
     if(r.role==='team'&&this.audience.some(p=>p.role==='team'&&p.teamId===r.teamId)){this._rejectRecord(r,'busy','이 팀의 참여 기기가 이미 연결되어 있습니다.');return false;}
     this._removeCandidate(r,false);
-    if(!this._sendRaw(r.conn,{kind:'approved',protocol:PROTOCOL,role:r.role,teamId:r.teamId},STATE_LIMIT)){this._closeLater(r.conn);if(this.pending)invoke(this.callbacks.onRequest,this.pending);return false;}
+    // This credential never enters a URL, public state, or another participant's messages.
+    // Keep it stable on resume so a lost approval response can be retried safely.
+    let resumeToken='';
+    if(r.role==='controller'||r.role==='team') {
+      resumeToken=r.resumeToken||newResumeToken();
+      if(r.role==='controller')this._controllerToken=resumeToken;else this._teamTokens.set(r.teamId,resumeToken);
+    }
+    if(!this._sendRaw(r.conn,{kind:'approved',protocol:PROTOCOL,role:r.role,teamId:r.teamId,...(resumeToken?{resumeToken}:{})},STATE_LIMIT)){this._closeLater(r.conn);if(this.pending)invoke(this.callbacks.onRequest,this.pending);return false;}
     if(r.role==='controller'){this._active=r.conn;this._status('connected','출제자 아이패드가 연결됐어요.');invoke(this.callbacks.onConnected,{peerId:r.peerId});}
     else{this._audiences.set(r.peerId,r);invoke(this.callbacks.onAudienceConnected,this._publicPeer(r));}
     if(this.pending)invoke(this.callbacks.onRequest,this.pending);return true;
@@ -4688,12 +5134,13 @@ class BoardLink extends BaseLink {
     if(this._destroyed)return;
     this._dropParts(conn);
     const candidate=this._candidates.get(conn);if(candidate){this._removeCandidate(candidate,false);this._status(this.connected?'connected':'ready','연결 요청이 닫혔습니다.');if(this.pending)invoke(this.callbacks.onRequest,this.pending);}
-    if(this._active===conn){this._active=null;this._status(this._id&&!this._peer?.disconnected?'ready':'disconnected','출제자 아이패드 연결이 끊어졌습니다. QR 코드로 다시 연결해 주세요.');invoke(this.callbacks.onDisconnected);}
+    if(this._active===conn){this._active=null;this._status(this._id&&!this._peer?.disconnected?'ready':'disconnected','아이패드 연결을 다시 기다리고 있어요. 아이패드 화면을 열면 자동으로 이어집니다.');invoke(this.callbacks.onDisconnected);}
     const audience=this._audiences.get(conn.peer);if(audience?.conn===conn){this._audiences.delete(conn.peer);invoke(this.callbacks.onAudienceDisconnected,this._publicPeer(audience));}
   }
   approve() { return this._queue[0]?this._approveRecord(this._queue[0]):false; }
   reject() { if(this._queue[0])this._rejectRecord(this._queue[0],'denied','교실 화면에서 연결을 승인하지 않았습니다. 연결 코드를 확인하고 다시 시도해 주세요.'); }
   disconnect() {
+    this._controllerToken='';
     for(const r of [...this._candidates.values()])if(r.role==='controller')this._rejectRecord(r,'denied','출제자 연결 요청을 닫았습니다.');
     const conn=this._active;if(!conn)return;this._closed(conn);this._closeLater(conn,{kind:'bye',protocol:PROTOCOL});
   }
@@ -4711,7 +5158,7 @@ class BoardLink extends BaseLink {
     if(this._destroyed)return;this._destroyed=true;clearTimeout(this._startupTimer);
     for(const r of this._candidates.values()){clearTimeout(r.timer);try{r.conn.close();}catch{}}
     try{this._active?.close();}catch{}for(const r of this._audiences.values()){try{r.conn.close();}catch{}}
-    this._candidates.clear();this._queue=[];this._audiences.clear();this._active=null;this._id='';this._finishDestroy();
+    this._candidates.clear();this._queue=[];this._audiences.clear();this._active=null;this._id='';this._controllerToken='';this._teamTokens.clear();this._finishDestroy();
   }
 }
 
@@ -4720,73 +5167,135 @@ class ClientLink extends BaseLink {
     super(callbacks);
     this.role = callbacks.role || 'controller'; this.teamId = callbacks.teamId || '';
     this.boardId = targetBoardId; this._conn = null; this._approved = false; this._paired = false; this._ended = false; this._timer = null; this._selfIdOpen = false;
+    this._retryTimer = null; this._retryAttempt = 0; this._everApproved = false; this._recovering = false; this._unloading = false;
+    this._resumeKey = resumeStorageKey(this.boardId, this.role, this.teamId);
+    this._resumeToken = this.role === 'spectator' ? '' : readResume(this._resumeKey);
+    this._wake = () => {
+      if (this._destroyed || this._ended || this._unloading || globalThis.document?.hidden) return;
+      if (this._recovering && !this._conn) this._scheduleReconnect(0);
+      else this._peer?.reconnect();
+    };
+    this._pagehide = event => {
+      if (!event.persisted) { this._unloading = true; clearTimeout(this._retryTimer); this._retryTimer = null; }
+    };
   }
   get connected() { return !this._destroyed && !this._peer?.disconnected && this._approved && Boolean(this._conn?.open); }
   _timeout(message, duration = CONNECT_MS) {
     clearTimeout(this._timer);
     this._timer = setTimeout(() => {
-      if (this._destroyed) return;
-      const conn = this._conn;
+      if (this._destroyed || this._ended) return;
+      const conn = this._conn, pairing = this._paired;
       this._diagnose('timeout', null, conn);
-      const stage = !this._selfIdOpen ? '연결 서버 접속 단계' : !conn ? '교실 찾기 단계' : this._paired ? '교실 승인 단계' : '기기 간 연결 단계';
-      this._lost(conn); if (conn) this._closeLater(conn);
-      this._status('error', `${message} (${stage})`);
+      this._lost(conn, !pairing);
+      if (conn) this._closeLater(conn);
+      if (pairing) this._status('error', message);
     }, duration);
+  }
+  _recoverable(error) {
+    return !error || ['disconnected', 'network', 'peer-unavailable', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id', 'not-open-yet'].includes(error.type);
+  }
+  _scheduleReconnect(delay) {
+    if (this._destroyed || this._ended || this._unloading) return;
+    if (this._retryTimer && delay === undefined) return;
+    clearTimeout(this._retryTimer);
+    const wait = delay ?? Math.min(30000, 500 * 2 ** Math.min(this._retryAttempt++, 6));
+    this._retryTimer = setTimeout(() => { this._retryTimer = null; this._startPeer(); }, wait);
   }
   start() {
     if (this._started || this._destroyed) return this;
-    this._started = true; this._status('starting', '교실 화면에 연결하고 있어요.');
+    this._started = true;
+    if (typeof this.boardId !== 'string' || !/^gq-(?:[a-f\d]{12}|[a-f\d]{32})$/.test(this.boardId)) {
+      this._ended = true; this._status('error', '교실 화면의 연결 주소가 올바르지 않습니다. QR 코드나 주소를 다시 확인해 주세요.'); return this;
+    }
+    if (!['controller','spectator','team'].includes(this.role) || (this.role === 'team' && !/^[-\w.:]{1,180}$/.test(this.teamId))) {
+      this._ended = true; this._status('error', '참여 역할이나 팀 정보가 올바르지 않습니다. 연결 주소를 다시 확인해 주세요.'); return this;
+    }
+    // Create the device credential before the first approval, so losing that
+    // approval response cannot strand the newly approved iPad behind "busy".
+    if (this.role !== 'spectator' && !this._resumeToken) {
+      try { this._resumeToken = newResumeToken(); saveResume(this._resumeKey, this._resumeToken); }
+      catch (error) { this._ended = true; this._status('error', error.message); return this; }
+    }
+    globalThis.addEventListener?.('online', this._wake);
+    globalThis.addEventListener?.('pageshow', this._wake);
+    globalThis.addEventListener?.('pagehide', this._pagehide);
+    globalThis.document?.addEventListener?.('visibilitychange', this._wake);
+    this._startPeer();
+    return this;
+  }
+  _startPeer() {
+    if (this._destroyed || this._ended || this._unloading) return;
+    const previous = this._peer; this._peer = null;
+    try { previous?.destroy(); } catch {}
+    this._selfIdOpen = false;
+    this._status(this._recovering ? 'reconnecting' : 'starting', this._recovering ? '교실 화면에 자동으로 다시 연결하고 있어요.' : '교실 화면에 연결하고 있어요.');
     try {
-      if (typeof this.boardId !== 'string' || !/^gq-(?:[a-f\d]{12}|[a-f\d]{32})$/.test(this.boardId)) throw new Error('교실 화면의 연결 주소가 올바르지 않습니다. QR 코드나 주소를 다시 확인해 주세요.');
-      if (!['controller','spectator','team'].includes(this.role) || (this.role==='team' && !/^[-\w.:]{1,180}$/.test(this.teamId))) throw new Error('참여 역할이나 팀 정보가 올바르지 않습니다. 연결 주소를 다시 확인해 주세요.');
       const peer = new RelayPeer(clientId()); this._peer = peer;
-      this._timeout('교실 화면에 연결하지 못했습니다. 화면과 인터넷 연결을 확인하고 다시 시도해 주세요.');
+      this._timeout('교실 화면에 연결하지 못했습니다. 화면과 인터넷 연결을 확인해 주세요.');
       peer.on('open', () => {
         if (this._destroyed || this._ended || this._peer !== peer || this._conn) return;
         this._selfIdOpen = true;
         let conn;
         try { conn = peer.connect(this.boardId, { metadata: { protocol: PROTOCOL, role: this.role, teamId: this.role === 'team' ? this.teamId : '' } }); }
-        catch (error) { this._diagnose('connection-error', error); clearTimeout(this._timer); this._status('error', peerError(error, true)); return; }
+        catch (error) { this._diagnose('connection-error', error); this._lost(null, this._recoverable(error)); if (!this._recoverable(error)) this._status('error', peerError(error, true)); return; }
         this._conn = conn;
-        this._timeout('기기 사이에 연결하지 못했습니다. 두 기기의 네트워크를 확인하고 다시 시도해 주세요.', CONNECT_MS);
+        this._timeout('기기 사이 연결을 다시 확인하고 있어요.', CONNECT_MS);
         conn.on('open', () => {
           if (this._destroyed || this._conn !== conn) return;
-          if (!this._sendRaw(conn, { kind: 'hello', protocol: PROTOCOL, role: this.role, teamId: this.role === 'team' ? this.teamId : '' }, COMMAND_LIMIT)) this._lost(conn);
+          const hello = { kind: 'hello', protocol: PROTOCOL, role: this.role, teamId: this.role === 'team' ? this.teamId : '' };
+          if (this._resumeToken) hello.resumeToken = this._resumeToken;
+          if (!this._sendRaw(conn, hello, COMMAND_LIMIT)) { this._lost(conn); this._closeLater(conn); }
         });
         conn.on('data', raw => this._receive(conn, raw));
         conn.on('close', () => this._lost(conn));
-        conn.on('error', error => { if (this._conn !== conn) return; this._diagnose('connection-error', error, conn); this._lost(conn); this._closeLater(conn); this._status('error', peerError(error, true)); });
+        conn.on('error', error => {
+          if (this._conn !== conn) return;
+          this._diagnose('connection-error', error, conn); const retry = this._recoverable(error);
+          this._lost(conn, retry); this._closeLater(conn);
+          if (!retry) this._status('error', peerError(error, true));
+        });
       });
       peer.on('connection', conn => { try { conn.close(); } catch {} });
       peer.on('error', error => {
-        if (this._destroyed || this._peer !== peer) return;
+        if (this._destroyed || this._peer !== peer || this._ended) return;
         this._diagnose('peer-error', error, this._conn);
-        clearTimeout(this._timer);
-        if (!this.connected) { const conn = this._conn; this._lost(conn); if (conn) this._closeLater(conn); }
-        this._status('error', peerError(error, true));
+        const conn = this._conn, retry = this._recoverable(error);
+        this._lost(conn, retry); if (conn) this._closeLater(conn);
+        if (!retry) this._status('error', peerError(error, true));
       });
-      peer.on('disconnected', () => { if (!this._destroyed && this._peer === peer) this._status('disconnected', '인터넷 연결을 다시 확인하고 있어요. 연결되면 진행 화면이 자동으로 갱신됩니다.'); });
-      peer.on('reconnected', () => { if (this._destroyed || this._peer !== peer || this._ended || !this._approved) return; this._status('connected', '교실 화면과 다시 연결됐어요.'); invoke(this.callbacks.onResumed); });
+      peer.on('disconnected', () => { if (!this._destroyed && this._peer === peer && !this._ended) this._status('reconnecting', '인터넷 연결을 다시 확인하고 있어요. 연결되면 진행 화면이 자동으로 갱신됩니다.'); });
+      peer.on('reconnected', () => {
+        if (this._destroyed || this._peer !== peer || this._ended) return;
+        if (this._approved && this._conn?.open) { this._status('connected', '교실 화면과 다시 연결됐어요.'); invoke(this.callbacks.onResumed); }
+        else if (this._recovering && !this._conn) this._scheduleReconnect(0);
+      });
       peer.on('close', () => { if (!this._destroyed && this._peer === peer) this._lost(this._conn); });
-    } catch (error) { clearTimeout(this._timer); this._status('error', error.message || '교실 화면에 연결하지 못했습니다. 다시 시도해 주세요.'); }
-    return this;
+    } catch (error) {
+      this._lost(this._conn, false); this._status('error', error.message || '교실 화면에 연결하지 못했습니다. 다시 시도해 주세요.');
+    }
   }
 
   _receive(conn, raw) {
     if (this._destroyed || conn !== this._conn) return;
     let data;
     try { data = this._decode(conn, raw, STATE_LIMIT); }
-    catch (error) { this._lost(conn); this._closeLater(conn); this._status('error', error.message); return; }
+    catch (error) { this._lost(conn, false); this._closeLater(conn); this._status('error', error.message); return; }
     if (!data) return;
-    if (data.kind === 'bye') { this._lost(conn); this._closeLater(conn); return; }
+    if (data.kind === 'bye') {
+      this._resumeToken = ''; saveResume(this._resumeKey, '');
+      this._lost(conn, false); this._closeLater(conn);
+      invoke(this.callbacks.onRejected, 'bye', typeof data.message === 'string' && data.message.length <= 600 ? data.message : '교실 화면에서 연결을 종료했습니다.'); return;
+    }
     if (['denied', 'busy', 'expired'].includes(data.kind)) {
-      const messages = { denied: '교실 화면에서 연결을 승인하지 않았습니다. 코드를 확인하고 다시 연결해 주세요.', busy: '다른 아이패드가 연결되어 있거나 승인을 기다리고 있습니다. 교실 화면에서 연결을 확인해 주세요.', expired: '연결 승인 시간이 지났습니다. 다시 연결해 주세요.' };
-      this._lost(conn); this._closeLater(conn); this._status('error', messages[data.kind]); return;
+      const messages = { denied: '교실 화면에서 연결을 승인하지 않았습니다. 코드를 확인하고 다시 연결해 주세요.', busy: '이 참가자의 다른 기기가 이미 연결되어 있습니다. 참가할 반이나 연결된 기기를 확인해 주세요.', expired: '연결 승인 시간이 지났습니다. 다시 연결해 주세요.' };
+      const message = typeof data.message === 'string' && data.message.length <= 600 ? data.message : messages[data.kind];
+      this._lost(conn, false); this._closeLater(conn);
+      this._status('error', message); invoke(this.callbacks.onRejected, data.kind, message); return;
     }
     if (data.kind === 'pairing') {
       if (this._approved) return;
       if (data.protocol !== PROTOCOL || typeof data.code !== 'string' || !/^\d{6}$/.test(data.code)) {
-        this._lost(conn); this._closeLater(conn); this._status('error', '연결 코드 형식이 맞지 않습니다. 두 기기의 페이지를 새로 열어 주세요.'); return;
+        this._lost(conn, false); this._closeLater(conn); this._status('error', '연결 코드 형식이 맞지 않습니다. 두 기기의 페이지를 새로 열어 주세요.'); return;
       }
       this._timeout('연결 승인 시간이 지났습니다. 교실 화면에서 연결을 확인하고 다시 시도해 주세요.', PAIRING_MS);
       this._paired = true;
@@ -4795,30 +5304,42 @@ class ClientLink extends BaseLink {
     }
     if (data.kind === 'approved') {
       if (this._approved) return;
-      if (data.protocol !== PROTOCOL || (data.role || 'controller') !== this.role || (this.role === 'team' && data.teamId !== this.teamId) || (this.role !== 'spectator' && !this._paired)) { this._lost(conn); this._closeLater(conn); this._status('error', '연결 형식이 맞지 않습니다. 두 기기의 페이지를 새로 열어 주세요.'); return; }
-      clearTimeout(this._timer); this._timer = null; this._approved = true;
-      this._status('connected', '교실 화면에 연결됐어요.');
-      invoke(this.callbacks.onConnected); return;
+      const resumedController = this.role === 'controller' && this._resumeToken && data.resumeToken === this._resumeToken;
+      if (data.protocol !== PROTOCOL || (data.role || 'controller') !== this.role || (this.role === 'team' && data.teamId !== this.teamId) || (this.role === 'controller' && !this._paired && !resumedController) || (data.resumeToken !== undefined && !RESUME_TOKEN.test(data.resumeToken))) {
+        this._lost(conn, false); this._closeLater(conn); this._status('error', '연결 형식이 맞지 않습니다. 두 기기의 페이지를 새로 열어 주세요.'); return;
+      }
+      if (this.role !== 'spectator' && RESUME_TOKEN.test(data.resumeToken || '')) { this._resumeToken = data.resumeToken; saveResume(this._resumeKey, this._resumeToken); }
+      clearTimeout(this._timer); clearTimeout(this._retryTimer); this._timer = null; this._retryTimer = null;
+      const resumed = this._everApproved;
+      this._approved = true; this._everApproved = true; this._recovering = false; this._retryAttempt = 0;
+      this._status('connected', resumed ? '교실 화면과 다시 연결됐어요.' : '교실 화면에 연결됐어요.');
+      invoke(resumed ? this.callbacks.onResumed : this.callbacks.onConnected); return;
     }
     if (!this._approved || CONTROL_KINDS.has(data.kind)) return;
     invoke(this.callbacks.onMessage, data);
   }
-  _lost(conn) {
-    if (this._destroyed || conn !== this._conn) return;
-    this._dropParts(conn);
-    if (this._ended && !conn) return;
+  _lost(conn, retry = true) {
+    if (this._destroyed || conn !== this._conn || (this._ended && !conn)) return;
+    if (conn) this._dropParts(conn);
     clearTimeout(this._timer); this._timer = null;
-    const wasApproved = this._approved; this._approved = false; this._paired = false; this._ended = true; this._conn = null;
-    this._status('disconnected', '교실 화면과의 연결이 끊어졌습니다. 다시 연결해 주세요.');
+    const wasApproved = this._approved;
+    this._approved = false; this._paired = false; this._conn = null; this._ended = !retry; this._recovering = retry;
     if (wasApproved) invoke(this.callbacks.onDisconnected);
+    this._status(retry ? 'reconnecting' : 'disconnected', retry ? '연결을 복구하고 있어요. 이 화면을 열어 두면 자동으로 이어집니다.' : '교실 화면과의 연결이 종료되었습니다.');
+    if (retry) this._scheduleReconnect();
+    else { clearTimeout(this._retryTimer); this._retryTimer = null; }
   }
   send(data) {
-    if (!this.connected || (this.role === 'spectator' && data?.kind !== 'sync') || CONTROL_KINDS.has(data?.kind)) return false;
+    if (!this.connected || (this.role === 'spectator' && !AUDIENCE_REQUESTS.has(data?.kind)) || CONTROL_KINDS.has(data?.kind)) return false;
     return this._sendRaw(this._conn, data, COMMAND_LIMIT);
   }
   destroy() {
     if (this._destroyed) return;
-    this._destroyed = true; clearTimeout(this._timer); this._timer = null;
+    this._destroyed = true; clearTimeout(this._timer); clearTimeout(this._retryTimer); this._timer = null; this._retryTimer = null;
+    globalThis.removeEventListener?.('online', this._wake);
+    globalThis.removeEventListener?.('pageshow', this._wake);
+    globalThis.removeEventListener?.('pagehide', this._pagehide);
+    globalThis.document?.removeEventListener?.('visibilitychange', this._wake);
     try { this._conn?.close(); } catch {}
     this._conn = null; this._approved = false; this._finishDestroy();
   }
@@ -4973,6 +5494,7 @@ return { renderGameResults };
 const DrawAudience = (() => {
 const { BoardLink, ControllerLink, AudienceLink } = DrawLink;
 const { DrawingBoard } = DrawCanvas;
+const { FastDrawingLink } = DrawFast;
 const { makeDrawId, createDrawState, normalizeDrawState, exportPublicState, awardWinner, undoWinner, nextDrawRound, adjustScore, scoreOf, getDrawRankings, importQuizRoster, SPEED_SCORE_RULES, scoreForElapsed, scoringElapsedMs, startScoring, pauseScoring, endDrawGame, resumeDrawGame } = DrawModel;
 const { renderGameResults } = DrawResults;
 
@@ -4988,11 +5510,12 @@ function requestId() {
 
 function validRevision(value) { return Number.isSafeInteger(value) && value >= 0; }
 
-/** A public, read-only board with optional, separately approved team answers.
+/** A public, read-only board with optional team answers selected directly from a shared room.
  * No private prompt, word list or controller state is imported here.
  */
-function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
-  const isTeam = role === 'team';
+function initAudience({ boardId, role = 'spectator', teamId = '', join = false } = {}) {
+  if(join&&history.state?.gureoAudienceRoom===boardId&&history.state?.gureoAudienceTeam){teamId=history.state.gureoAudienceTeam;role='team';}
+  let isTeam = role === 'team';
   role = isTeam ? 'team' : 'spectator';
   boardId = typeof boardId === 'string' ? boardId.trim().toLowerCase() : '';
   teamId = typeof teamId === 'string' ? teamId.trim() : '';
@@ -5012,6 +5535,10 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
       #audience-view .audience-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin:0 0 18px}
       #audience-view .audience-heading h1{margin:0;font-size:clamp(24px,3vw,34px);letter-spacing:-.04em}
       #audience-view .audience-heading p{margin:5px 0 0;color:#647b99;font-size:15px}
+      #audience-view .audience-join{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:16px}
+      #audience-view .audience-join label{font-weight:750;font-size:16px}
+      #audience-view .audience-join select{width:auto;min-width:180px;max-width:100%;font-size:16px}
+      #audience-view .audience-join p{margin:0;flex:1;min-width:200px}
       #audience-view .audience-controls{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
       #audience-view .audience-waiting{max-width:none;min-height:0;margin:0 0 18px;padding:20px;text-align:left;align-items:stretch}
       #audience-view .audience-waiting h2{font-size:19px;margin-bottom:7px}
@@ -5039,9 +5566,10 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
       @media(max-width:560px){#audience-view .audience-answer-line{flex-wrap:wrap}#audience-view .audience-answer-line .btn{width:100%}#audience-view .audience-answer-card{padding:16px}#audience-view .canvas-empty strong{font-size:16px}#audience-view .canvas-empty p{font-size:12px}}
     </style>
     <section class="audience-heading">
-      <div><h1>${isTeam ? '우리 반도 함께 맞혀요' : '함께 보는 그림퀴즈'}</h1><p>${isTeam ? '정답을 먼저 맞힌 반에 점수가 자동으로 더해져요.' : '출제 교실의 그림과 점수판을 실시간으로 살펴봐요.'}</p></div>
+      <div><h1 id="audience-title">${isTeam ? '우리 반도 함께 맞혀요' : '함께 보는 그림퀴즈'}</h1><p id="audience-subtitle">${isTeam ? '정답을 먼저 맞힌 반에 점수가 자동으로 더해져요.' : '출제 교실의 그림과 점수판을 실시간으로 살펴봐요.'}</p></div>
       <div class="audience-controls"><span id="audience-connection" class="connection-badge offline" role="status">연결 준비</span><button class="btn secondary" data-audience-action="reconnect">다시 연결</button></div>
     </section>
+    <section class="audience-join" aria-label="참가할 반 선택"><label for="audience-join-team">우리 반</label><select class="input" id="audience-join-team" disabled><option value="">그림을 보며 기다려 주세요</option></select><p class="audience-note" id="audience-join-note">현재 그림이 바로 표시됩니다. 우리 반을 고르면 곧바로 답안을 보낼 수 있어요.</p></section>
     <section id="audience-waiting" class="waiting-card audience-waiting" aria-live="polite"><h2 id="audience-waiting-title">출제 교실에 연결하고 있어요</h2><p id="audience-waiting-message">잠시만 기다려 주세요.</p><div id="audience-pair-code" class="pair-code" hidden></div></section>
     <section id="audience-results" class="game-results-panel" hidden></section>
     <section class="round-strip" aria-label="현재 라운드">
@@ -5055,20 +5583,23 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
           <div class="draw-stage audience-stage"><canvas id="audience-canvas" class="drawing-canvas audience-canvas" aria-label="보기 전용 그림판"></canvas><div id="audience-canvas-empty" class="canvas-empty"><strong>어떤 그림이 나타날까요?</strong><p>출제 교실에서 그리는 그림이 여기에 보여요.</p></div><div id="audience-winner" class="winner-banner hidden" role="status" aria-live="polite"></div></div>
           <div class="board-bottom"><p id="audience-view-note" class="audience-note">${isTeam ? '그림을 보고 우리 반의 답을 모아 보내 주세요.' : '관전 화면에서는 그림이나 점수를 바꿀 수 없습니다.'}</p></div>
         </section>
-        ${isTeam ? `<section class="audience-answer-card" id="audience-answer-card" aria-label="우리 반 답안 제출"><h2 id="audience-team-name">우리 반 답안</h2><p class="audience-note" id="audience-team-score">출제 교실의 연결 승인을 기다립니다.</p><form id="audience-guess-form"><label class="field-label" for="audience-answer">우리 반의 답</label><div class="audience-answer-line"><input id="audience-answer" class="input" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="정답이라고 생각하는 내용을 입력하세요" aria-describedby="audience-answer-help" disabled><button id="audience-submit" class="btn primary" type="submit" disabled>답안 보내기</button></div></form><div class="audience-answer-footer"><button id="audience-buzz" class="btn secondary" data-audience-action="buzz" disabled>정답 도전!</button><p class="audience-note" id="audience-answer-help">말로 답하거나 다른 표현의 인정이 필요하면 정답 도전을 눌러 주세요.</p></div><p id="audience-answer-status" class="audience-answer-status" role="status" aria-live="polite">연결 승인이 끝나면 답안을 보낼 수 있어요.</p><p class="help-text">100점에서 시작해 10초마다 10점씩 줄고, 최소 10점입니다. 일시 정지 중에는 시간이 흐르지 않습니다. 제시어와 일치하는 첫 답안을 출제 교실에 도착한 순서로 판정하며, 점수도 답안이 도착했을 때를 기준으로 계산합니다. 띄어쓰기·문장부호·영문 대소문자는 구분하지 않습니다. 정답 확정이나 게임 종료 뒤에는 점수가 더해지지 않습니다. 답안 내용은 다른 반에 공개하지 않습니다.</p></section>` : ''}
+        <section class="audience-answer-card" id="audience-answer-card" ${isTeam?'':'hidden'} aria-label="우리 반 답안 제출"><h2 id="audience-team-name">우리 반 답안</h2><p class="audience-note" id="audience-team-score">현재 그림과 점수를 불러오고 있습니다.</p><form id="audience-guess-form"><label class="field-label" for="audience-answer">우리 반의 답</label><div class="audience-answer-line"><input id="audience-answer" class="input" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="정답이라고 생각하는 내용을 입력하세요" aria-describedby="audience-answer-help" disabled><button id="audience-submit" class="btn primary" type="submit" disabled>답안 보내기</button></div></form><div class="audience-answer-footer"><button id="audience-buzz" class="btn secondary" data-audience-action="buzz" disabled>정답 도전!</button><p class="audience-note" id="audience-answer-help">말로 답하거나 다른 표현의 인정이 필요하면 정답 도전을 눌러 주세요.</p></div><p id="audience-answer-status" class="audience-answer-status" role="status" aria-live="polite">문제가 시작되면 답안을 보낼 수 있어요.</p><p class="help-text">100점에서 시작해 10초마다 10점씩 줄고, 최소 10점입니다. 일시 정지 중에는 시간이 흐르지 않습니다. 제시어와 일치하는 첫 답안을 출제 교실에 도착한 순서로 판정하며, 점수도 답안이 도착했을 때를 기준으로 계산합니다. 띄어쓰기·문장부호·영문 대소문자는 구분하지 않습니다. 정답 확정이나 게임 종료 뒤에는 점수가 더해지지 않습니다. 답안 내용은 다른 반에 공개하지 않습니다.</p></section>
       </div>
       <aside class="scoreboard" aria-label="누적 점수판"><div class="panel-head"><div><h2>함께 쌓는 점수</h2><p>이번 게임의 누적 점수</p></div></div><div class="segment-control" role="group" aria-label="순위 보기"><button class="segment active" data-audience-action="scores" data-type="team" aria-pressed="true">팀 · 반</button><button class="segment" data-audience-action="scores" data-type="person" aria-pressed="false">개인</button></div><div id="audience-scores" class="score-list"><p class="audience-note">점수판을 기다리고 있어요.</p></div></aside>
     </div>`;
   const header = app.querySelector('.draw-header');
   if (header) header.insertAdjacentElement('afterend', main); else app.append(main);
   const $ = selector => main.querySelector(selector);
-  let destroyed = false, link = null, generation = 0;
+  let destroyed = false, link = null, generation = 0, fast = null;
+  let drawingMode = 'relay', drawingLatency = null, teamOptionsKey = '';
   let currentState = null, stateRevision = -1, drawingRevision = -1;
   let status = 'connecting', statusMessage = '', code = '', scoreType = 'team';
   let hasSnapshot = false, needsSnapshot = false, hasPreview = false;
+  let drawingScope = '', previewFrameSeq = -1, latestDrawingFrameSeq = -1, requiredDrawingRevision = -1, previewStroke = null, pendingPreview = null;
+  const retiredDrawingScopes = new Set();
   let clock = { remainingMs: 0, running: false, durationMs: 0, scoringElapsedMs: 0, scoringRunning: false, scoringStarted: false, speedScoring: true, points: 100, receivedAt: performance.now() };
   let pending = null, retryTimer = 0, lastSentAt = -Infinity, lastSyncAt = -Infinity;
-  let answerNotice = '', answerNoticeError = false, lastAnswerPhase = '';
+  let answerNotice = '', answerNoticeError = false, lastAnswerPhase = '', joinNotice = '';
   const draw = new DrawingBoard($('#audience-canvas'), { onChange: updateCanvasEmpty });
   draw.setReadOnly(true);
 
@@ -5080,6 +5611,39 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
     lastSyncAt=now;return link.send({kind:'sync'});
   }
   function ownTeam() { return currentState?.teams.find(team => team.id === teamId); }
+  function renderJoinChoices(){
+    const select=$('#audience-join-team');
+    if(!currentState){select.disabled=true;return;}
+    const key=JSON.stringify(currentState.teams.map(team=>[team.id,team.name]));
+    if(key!==teamOptionsKey){select.innerHTML='<option value="">참관하며 보기</option>'+currentState.teams.map(team=>`<option value="${esc(team.id)}">${esc(team.name)}</option>`).join('');teamOptionsKey=key;}
+    select.disabled=false;select.value=isTeam&&ownTeam()?teamId:'';
+    $('#audience-join-note').textContent=joinNotice||(isTeam&&ownTeam()?`${ownTeam().name}으로 참가 중입니다. 아래에서 답안을 보내 주세요.`:'우리 반을 선택하면 별도 승인 없이 바로 참가합니다.');
+    main.setAttribute('aria-label',isTeam?'우리 반 그림퀴즈 참가':'그림퀴즈 관전');
+    $('#audience-title').textContent=isTeam?'우리 반도 함께 맞혀요':'함께 보는 그림퀴즈';
+    $('#audience-subtitle').textContent=isTeam?'정답을 먼저 맞힌 반에 점수가 자동으로 더해져요.':'그림과 점수를 바로 보고, 우리 반을 골라 함께 맞혀요.';
+    $('#audience-answer-card').hidden=!isTeam||Boolean(currentState.endedAt);
+  }
+  function chooseTeam(id,notice=''){
+    if(destroyed)return;
+    if(id&&currentState&&!currentState.teams.some(team=>team.id===id))return;
+    clearPending();teamId=id;isTeam=Boolean(id);role=isTeam?'team':'spectator';
+    history.replaceState({...history.state,gureoAudienceRoom:boardId,gureoAudienceTeam:teamId},'',location.href);
+    $('#audience-answer').value='';lastAnswerPhase='';lastSentAt=-Infinity;
+    joinNotice=notice;if(notice)setAnswerNotice(notice,true);
+    renderJoinChoices();connect();
+  }
+  function startFastDrawing(){
+    fast?.destroy();drawingMode='relay';drawingLatency=null;
+    fast=new FastDrawingLink({initiator:false,
+      sendSignal:message=>link?.send(message),
+      onDrawing:message=>receive(message),
+      onStatus:mode=>{drawingMode=mode;renderConnection();},
+      onReady:()=>{lastSyncAt=-Infinity;requestSync();},
+      onFallback:()=>{drawingMode='relay';drawingLatency=null;lastSyncAt=-Infinity;requestSync();renderConnection();},
+      onLatency:ms=>{drawingLatency=ms;renderConnection();},
+    });fast.start();
+  }
+
   function setAnswerNotice(message, error = false) {
     if (answerNotice === message && answerNoticeError === error) return;
     answerNotice = message; answerNoticeError = error;
@@ -5104,10 +5668,10 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
     return '';
   }
   function answersOpen() {
-    return isTeam && online() && currentState && stateRevision >= 0 && hasSnapshot && ownTeam() && !needsSnapshot && !answerPhase();
+    return isTeam && online() && currentState && stateRevision >= 0 && hasSnapshot && drawingMatchesState() && ownTeam() && !needsSnapshot && !answerPhase();
   }
   function updateControls() {
-    if (!isTeam) return;
+    if (!isTeam) {$('#audience-answer-card').hidden=true;return;}
     const locked = !answersOpen() || Boolean(pending);
     const cooling = performance.now() - lastSentAt < COOLDOWN_MS;
     $('#audience-answer').disabled = locked;
@@ -5134,8 +5698,9 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
     $('[data-audience-action="reconnect"]').textContent = connected ? '최신 화면 받기' : '다시 연결';
     $('#audience-pair-code').hidden = !(isTeam && status === 'pending' && code);
     $('#audience-pair-code').textContent = code;
-    $('#audience-drawing-status').textContent = !connected && currentState ? '연결 끊김 · 마지막으로 받은 그림입니다.' : needsSnapshot ? '그림 갱신 대기' : hasSnapshot ? currentState?.endedAt ? '게임 종료 · 마지막 그림입니다.' : '보기 전용 · 출제 교실에서 그림을 그리고 있어요.' : '그림을 받고 있어요.';
+    $('#audience-drawing-status').textContent = !connected && currentState ? '연결 끊김 · 마지막으로 받은 그림입니다.' : needsSnapshot ? '그림 갱신 대기' : hasSnapshot ? currentState?.endedAt ? '게임 종료 · 마지막 그림입니다.' : drawingMode==='direct'?`실시간 연결${Number.isFinite(drawingLatency)?' · 왕복 '+Math.round(drawingLatency)+'ms':''}`:'서버 연결 · 그림 수신 중' : '그림을 받고 있어요.';
     $('#audience-drawing-status').classList.toggle('audience-offline', !connected && Boolean(currentState));
+    updateDrawingDiagnostics();
     updateControls();
   }
   function interpolationMs() {
@@ -5192,8 +5757,42 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
       $('#audience-team-score').textContent = team ? `우리 반 누적 ${scoreOf(currentState, 'team', team.id)}점 · 빠르게 맞힐수록 높은 점수` : '이 주소의 팀이 참가자 목록에 없습니다. 출제 교실에서 새 참가 주소를 받아 주세요.';
       $('#audience-answer-card').hidden = ended;
     }
+    renderJoinChoices();
     renderGameResults($('#audience-results'), currentState, { scoreType });
     renderScores(); renderConnection(); renderClock();
+  }
+  function drawingKey(sessionId, roundId) {
+    return typeof sessionId === 'string' && sessionId.length > 0 && sessionId.length <= 180 && typeof roundId === 'string' && roundId.length > 0 && roundId.length <= 180 ? JSON.stringify([sessionId, roundId]) : '';
+  }
+  function retireDrawingScope(scope) {
+    if (!scope) return;
+    retiredDrawingScopes.add(scope);
+    if (retiredDrawingScopes.size > 128) retiredDrawingScopes.delete(retiredDrawingScopes.values().next().value);
+  }
+  function drawingMatchesState() {
+    return !drawingScope || !currentState || drawingScope === drawingKey(currentState.sessionId, currentState.round.id);
+  }
+  function updateDrawingDiagnostics() {
+    const canvas = $('#audience-canvas');
+    if (!canvas) return;
+    canvas.dataset.drawingRevision = String(drawingRevision);
+    canvas.dataset.drawingFrameSeq = String(latestDrawingFrameSeq);
+    canvas.dataset.drawingTransport = drawingMode;
+    canvas.dataset.drawingCurrentRound = String(drawingMatchesState());
+  }
+  function applyPreview(message) {
+    const frameSeq = validRevision(message.frameSeq) ? message.frameSeq : -1;
+    if (previewFrameSeq >= 0 && frameSeq <= previewFrameSeq) return;
+    draw.preview(message.stroke || null);
+    previewStroke = message.stroke || null; hasPreview = Boolean(previewStroke);
+    previewFrameSeq = frameSeq; latestDrawingFrameSeq = Math.max(latestDrawingFrameSeq, frameSeq);
+    updateCanvasEmpty(); updateDrawingDiagnostics();
+  }
+  function holdPreview(message, scope) {
+    const frameSeq = validRevision(message.frameSeq) ? message.frameSeq : -1;
+    if (pendingPreview && (pendingPreview.revision > message.revision || (pendingPreview.revision === message.revision && (pendingPreview.frameSeq ?? -1) >= frameSeq))) return;
+    // Only one complete live stroke is retained while its reliable base catches up.
+    pendingPreview = { ...message, scope };
   }
   function receiveState(message) {
     if (!validRevision(message.revision) || message.revision < stateRevision) return;
@@ -5205,9 +5804,20 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
     if (speedScoring && (!Number.isFinite(time.scoringElapsedMs) || time.scoringElapsedMs < 0 || time.scoringElapsedMs > Number.MAX_SAFE_INTEGER || typeof time.scoringStarted !== 'boolean' || typeof time.scoringRunning !== 'boolean')) throw new Error('올바른 점수 시간 정보를 받지 못했습니다.');
     const newSession = currentState && currentState.sessionId !== incoming.sessionId;
     const newRound = currentState && currentState.round.id !== incoming.round.id;
-    if (newSession) { drawingRevision = -1; hasSnapshot = false; needsSnapshot = false; }
     if (newSession || newRound) {
-      draw.preview(null); hasPreview = false; draw.clear();
+      const incomingScope = drawingKey(incoming.sessionId, incoming.round.id);
+      const alreadyCurrent = hasSnapshot && drawingScope === incomingScope;
+      const pictureAhead = hasSnapshot && ((validRevision(message.drawingRevision) && drawingRevision > message.drawingRevision) || retiredDrawingScopes.has(incomingScope));
+      retireDrawingScope(drawingKey(currentState.sessionId, currentState.round.id));
+      // RTC ink may already belong to this (or a still newer) round while the
+      // scoreboard's HTTPS update is in flight. Do not erase that newer ink.
+      if (!alreadyCurrent && !pictureAhead) {
+        if (drawingScope !== incomingScope) retireDrawingScope(drawingScope);
+        draw.preview(null); hasPreview = false; previewStroke = null; previewFrameSeq = -1; draw.clear();
+        drawingScope = incomingScope; hasSnapshot = false; needsSnapshot = true;
+        if (validRevision(message.drawingRevision)) requiredDrawingRevision = Math.max(requiredDrawingRevision, message.drawingRevision);
+      }
+      if (pendingPreview && retiredDrawingScopes.has(pendingPreview.scope)) pendingPreview = null;
       clearPending(); lastSentAt = -Infinity;
       if (isTeam) $('#audience-answer').value = '';
       setAnswerNotice('새 라운드가 시작되었어요. 그림을 보고 답을 보내 주세요.');
@@ -5225,29 +5835,49 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
       else clearPending('연결 전에 보낸 답안의 접수 여부는 진행자에게 확인해 주세요.', true);
     }
     renderState();
+    if (needsSnapshot || !drawingMatchesState()) requestSync();
   }
   function receiveDrawing(message) {
     const revision = message.revision;
-    if (!validRevision(revision)) return;
+    if (!validRevision(revision) || !['preview', 'snapshot', 'clear', 'append'].includes(message.op)) return;
+    if (Object.hasOwn(message, 'frameSeq') && !validRevision(message.frameSeq)) return;
+    const taggedScope = drawingKey(message.sessionId, message.roundId);
+    if ((Object.hasOwn(message, 'sessionId') || Object.hasOwn(message, 'roundId')) && !taggedScope) return;
+    const scope = taggedScope || drawingScope || (currentState ? drawingKey(currentState.sessionId, currentState.round.id) : '');
+    if (retiredDrawingScopes.has(scope) || revision < drawingRevision) return;
+    if (hasSnapshot && revision === drawingRevision && drawingScope && scope !== drawingScope) return;
     if (message.op === 'preview') {
-      if (!hasSnapshot || needsSnapshot || revision !== drawingRevision) return;
-      draw.preview(message.stroke || null); hasPreview = Boolean(message.stroke); updateCanvasEmpty(); return;
+      if (!hasSnapshot || needsSnapshot || revision !== drawingRevision || (drawingScope && scope !== drawingScope)) {
+        holdPreview(message, scope); return;
+      }
+      applyPreview(message); return;
     }
-    if (revision < drawingRevision) return;
+    if (needsSnapshot && ['snapshot', 'clear'].includes(message.op) && revision < requiredDrawingRevision) return;
+    // A delayed fallback snapshot/clear with the same durable revision carries
+    // no new ink, and must not erase a newer live preview from the direct path.
+    if (revision === drawingRevision && hasSnapshot && !needsSnapshot) return;
+    const keepPreview = revision === drawingRevision && scope === drawingScope;
+    const savedPreview = keepPreview ? previewStroke : null, savedPreviewSeq = keepPreview ? previewFrameSeq : -1;
     if (message.op === 'snapshot') {
       if (!Array.isArray(message.strokes)) return;
-      draw.preview(null); hasPreview = false; draw.load(message.strokes);
-      drawingRevision = revision; hasSnapshot = true; needsSnapshot = false;
+      draw.load(message.strokes);
     } else if (message.op === 'clear') {
-      draw.preview(null); hasPreview = false; draw.clear();
-      drawingRevision = revision; hasSnapshot = true; needsSnapshot = false;
+      draw.clear();
     } else if (message.op === 'append') {
-      if (revision === drawingRevision) return; // An already applied commit.
+      if (revision === drawingRevision) return;
       if (!hasSnapshot || needsSnapshot || revision !== drawingRevision + 1) {
+        requiredDrawingRevision = Math.max(requiredDrawingRevision, revision);
         needsSnapshot = true; draw.preview(null); hasPreview = false; requestSync(); renderConnection(); return;
       }
-      draw.preview(null); hasPreview = false; draw.append(message.stroke); drawingRevision = revision;
+      draw.append(message.stroke);
     } else return;
+    if (drawingScope && drawingScope !== scope) retireDrawingScope(drawingScope);
+    drawingScope = scope; drawingRevision = revision; requiredDrawingRevision = revision; hasSnapshot = true; needsSnapshot = false;
+    draw.preview(savedPreview); previewStroke = savedPreview; hasPreview = Boolean(savedPreview); previewFrameSeq = savedPreviewSeq;
+    latestDrawingFrameSeq = Math.max(latestDrawingFrameSeq, validRevision(message.frameSeq) ? message.frameSeq : -1);
+    if (pendingPreview && pendingPreview.revision === revision && pendingPreview.scope === scope) {
+      const preview = pendingPreview; pendingPreview = null; applyPreview(preview);
+    } else if (pendingPreview && (pendingPreview.revision < revision || retiredDrawingScopes.has(pendingPreview.scope))) pendingPreview = null;
     updateCanvasEmpty(); renderConnection();
   }
   function receiveAck(message) {
@@ -5261,6 +5891,7 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
   function receive(message) {
     if (destroyed || !message || typeof message !== 'object') return;
     try {
+      if (message.kind === 'drawing-signal') {fast?.receiveSignal(message);return;}
       if (message.kind === 'state') receiveState(message);
       else if (message.kind === 'drawing') receiveDrawing(message);
       else if (isTeam && message.kind === 'guess-ack') receiveAck(message);
@@ -5308,11 +5939,13 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
   }
   function connect() {
     if (online()) freezeClock();
+    fast?.destroy();fast=null;drawingMode='relay';drawingLatency=null;
     generation++; const currentGeneration = generation;
     pausePending();
     const previous = link; link = null; previous?.destroy();
     status = 'connecting'; statusMessage = ''; code = ''; stateRevision = -1; lastSyncAt = -Infinity;
     drawingRevision = -1; hasSnapshot = false; needsSnapshot = false;
+    drawingScope = ''; previewFrameSeq = -1; latestDrawingFrameSeq = -1; requiredDrawingRevision = -1; previewStroke = null; pendingPreview = null; retiredDrawingScopes.clear();
     draw.preview(null); hasPreview = false;
     renderConnection();
     if (!/^gq-(?:[a-f0-9]{12}|[a-f0-9]{32})$/.test(boardId) || (isTeam && (!teamId || teamId.length > 180 || /\s/.test(teamId)))) {
@@ -5328,12 +5961,14 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
         renderConnection(); renderClock();
       }),
       onCode: live(value => { code = /^\d{6}$/.test(String(value)) ? String(value) : ''; status = 'pending'; renderConnection(); }),
-      onConnected: live(() => { status = 'connected'; statusMessage = ''; code = ''; renderConnection(); }),
-      onResumed: live(() => { status = 'connected'; statusMessage = ''; code = ''; lastSyncAt = -Infinity; requestSync(); renderConnection(); renderClock(); }),
+      onConnected: live(() => { status = 'connected'; statusMessage = ''; code = ''; startFastDrawing();renderConnection(); }),
+      onResumed: live(() => { status = 'connected'; statusMessage = ''; code = ''; if(!fast)startFastDrawing();lastSyncAt = -Infinity; requestSync(); renderConnection(); renderClock(); }),
+      onRejected: live((kind,message)=>{if(isTeam)queueMicrotask(()=>{if(!destroyed&&generation===currentGeneration)chooseTeam('',message);});}),
       onDisconnected: live(() => {
         if (status === 'connected') freezeClock();
+        fast?.destroy();fast=null;drawingMode='relay';drawingLatency=null;
         pausePending(); status = 'disconnected';
-        statusMessage = '마지막으로 받은 그림과 점수는 그대로 남아 있습니다. 다시 연결해 최신 내용을 확인해 주세요.';
+        statusMessage = '마지막 그림과 점수를 유지하며 자동으로 다시 연결하고 있습니다.';
         if (pending) setAnswerNotice('연결이 끊겼습니다. 다시 연결한 뒤 답안 접수 여부를 확인해 주세요.', true);
         renderConnection(); renderClock();
       }),
@@ -5358,7 +5993,9 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
   $('#audience-answer')?.addEventListener('keydown', keydown);
   document.addEventListener('visibilitychange',resume);
   window.addEventListener('pageshow',resume);
-  const ticker = setInterval(renderClock, 250);
+  const teamChange=event=>chooseTeam(event.target.value);
+  $('#audience-join-team').addEventListener('change',teamChange);
+  const ticker = setInterval(()=>{renderClock();if(needsSnapshot)requestSync();},250);
   connect();
   return {
     reconnect: connect,
@@ -5367,7 +6004,8 @@ function initAudience({ boardId, role = 'spectator', teamId = '' } = {}) {
       if (destroyed) return;
       destroyed = true; generation++;
       clearTimeout(retryTimer); clearInterval(ticker);
-      link?.destroy(); draw.destroy();
+      fast?.destroy();link?.destroy(); draw.destroy();
+      $('#audience-join-team')?.removeEventListener('change',teamChange);
       main.removeEventListener('click', click);
       $('#audience-guess-form')?.removeEventListener('submit', submit);
       $('#audience-answer')?.removeEventListener('input', input);
@@ -5384,6 +6022,7 @@ return { initAudience };
 const { makeDrawId, createDrawState, normalizeDrawState, exportPublicState, awardWinner, undoWinner, nextDrawRound, adjustScore, scoreOf, getDrawRankings, importQuizRoster, SPEED_SCORE_RULES, scoreForElapsed, scoringElapsedMs, startScoring, pauseScoring, endDrawGame, resumeDrawGame } = DrawModel;
 const { WORD_CATEGORIES, pickSecretWord } = DrawWords;
 const { DrawingBoard } = DrawCanvas;
+const { FastDrawingLink } = DrawFast;
 const { BoardLink, ControllerLink, AudienceLink } = DrawLink;
 const { initAudience } = DrawAudience;
 const { normalizeAnswer, answersMatch, earliestCorrectGuess } = DrawAnswers;
@@ -5396,12 +6035,14 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;'
 const STORE = 'gureo-classroom.v1';
 const DRAWING_STORE = 'gureo-drawing.v1';
 const WORD_STORE = 'gureo-private-words.v1';
-const LINK_VERSION = '20261214-6';
+const LINK_VERSION = '20261215-1';
 const SCORE_RULE = '100점에서 시작 · 10초마다 10점 감소 · 최소 10점';
-const CONNECTION_HELP = '컴퓨터와 아이패드에서 이 HTTPS 사이트를 열고 인터넷에 연결해 주세요. 연결이 끊기면 인터넷 상태를 확인한 뒤 다시 시도할 수 있습니다.';
+const CONNECTION_HELP = '컴퓨터와 아이패드에서 이 사이트를 열고 인터넷에 연결해 주세요. 잠시 끊기면 같은 기기로 자동 재접속합니다.';
 const RELAY_NOTICE = '연결 서버는 그림·점수·제출 답안을 잠시 전달합니다. 제시어 자체는 아이패드에만 보관합니다.';
 const hash = new URLSearchParams(location.hash.slice(1));
-const isAudience = hash.has('watch') || hash.has('team');
+// The original tab remembers that it is the host. A copied address has no
+// history entry, so it opens the same room as a participant, not a new board.
+const isAudience = hash.has('watch') || hash.has('team') || (hash.has('join') && history.state?.gureoHostRoom !== hash.get('join'));
 const isController = hash.has('control') || new URLSearchParams(location.search).has('controller');
 let boardId = (hash.get('control') || '').trim().toLowerCase();
 const iconPaths = {
@@ -5453,9 +6094,10 @@ let remoteState=null, remoteReadyRound='', preparedRound='', linkStatus='startin
 let revision=0, lastPulse=0, drawingSaveTimer, boardStateSaveFailed=false,lastEndedAt='';
 let pendingCommand=null, requestTimer;
 const processedCommands=new Map();
-let drawingRevision=0, previousDrawing=[], guesses=[], remoteGuesses=[];
+let drawingRevision=0, drawingFrameSeq=0, previousDrawing=[], guesses=[], remoteGuesses=[];
 const guessRequests=new Map(), teamGuessTimes=new Map();
 const audienceSyncTimes=new Map();
+const fastDrawings=new Map();
 let guessSequence=0, autoJudgePausedRound='';
 let lastControllerSync=-Infinity;
 const autoAttempted=new Set();
@@ -5501,7 +6143,7 @@ function displayedPoints(current=isController?remoteState:state) {
 }
 function sendBoardState(peerId='') {
   if(isController || isAudience || !link) return;
-  const data={kind:'state',protocol:1,state:exportPublicState(state),clock:clockSnapshot(),revision,ready:preparedRound===state.round.id};
+  const data={kind:'state',protocol:1,state:exportPublicState(state),clock:clockSnapshot(),revision,drawingRevision,drawingFrameSeq,ready:preparedRound===state.round.id};
   if(peerId) link.sendTo(peerId,data); else { link.send(data); link.broadcast(data); }
 }
 function changed() { revision++; saveBoard(); renderBoard(); sendBoardState(); }
@@ -5564,20 +6206,45 @@ function handleBoardMessage(message) {
   link.send(ack); sendBoardState();
 }
 function startBoardLink() {
+  for(const fast of fastDrawings.values())fast.destroy();fastDrawings.clear();
   if(link) link.destroy();
   audienceSyncTimes.clear();
   link=new BoardLink({
-    onStatus(status,message) { linkStatus=status; linkMessage=message; updateBoardConnection(); if(dialog.open && (dialog.dataset.kind==='pair'||(dialog.dataset.kind==='invite'&&!canInviteDevices()))) showPairDialog(); },
+    canJoinTeam(teamId) { return state.teams.some(team=>team.id===teamId); },
+    onStatus(status,message) { linkStatus=status; linkMessage=message; rememberRoomURL(); updateBoardConnection(); if(dialog.open && (dialog.dataset.kind==='pair'||(dialog.dataset.kind==='invite'&&!canInviteDevices()))) showPairDialog(); },
     onRequest(request) { if(request.role==='team'&&!state.teams.some(t=>t.id===request.teamId)){link.reject();return;}showPairDialog(); },
     onConnected() { preparedRound=''; if(dialog.dataset.kind==='pair') closeDialog(); updateBoardConnection(); sendBoardState();sendGuesses();toast('아이패드가 연결되었습니다. 제시어는 아이패드에서 확인해 주세요.'); },
     onResumed() { updateBoardConnection(); sendBoardState(); sendGuesses(); for(const peer of link?.audience||[]) sendDrawingSnapshot(peer.peerId); },
-    onDisconnected() { preparedRound=''; updateBoardConnection(); renderBoard(); toast('아이패드 연결이 끊어졌습니다. 다시 연결해 주세요.'); },
+    onDisconnected() { preparedRound=''; updateBoardConnection(); renderBoard(); toast('아이패드 연결을 자동으로 복구하고 있습니다. 화면을 열어 두세요.'); },
     onCommand:handleBoardMessage,
-    onAudienceConnected(peer) {sendBoardState();sendDrawingSnapshot(peer.peerId);updateAudienceCount();if(dialog.dataset.kind==='pair'&&!link.pending)closeDialog();},
-    onAudienceDisconnected(peer) {if(peer?.peerId)audienceSyncTimes.delete(peer.peerId);updateAudienceCount();},
+    onAudienceConnected(peer) {sendBoardState(peer.peerId);sendDrawingSnapshot(peer.peerId);startFastDrawing(peer);updateAudienceCount();if(dialog.dataset.kind==='pair'&&!link.pending)closeDialog();},
+    onAudienceDisconnected(peer) {if(peer?.peerId){audienceSyncTimes.delete(peer.peerId);fastDrawings.get(peer.peerId)?.destroy();fastDrawings.delete(peer.peerId);}updateAudienceCount();},
     onAudienceMessage:handleAudienceMessage,
   });
   link.start();
+}
+function rememberRoomURL(){
+  if(!link?.id||isController||isAudience)return;
+  const url=new URL(location.href);url.searchParams.set('v',LINK_VERSION);url.hash=`join=${encodeURIComponent(link.id)}`;
+  if(location.href!==url.href||history.state?.gureoHostRoom!==link.id)history.replaceState({...history.state,gureoHostRoom:link.id},'',url.href);
+}
+function startFastDrawing(peer){
+  fastDrawings.get(peer.peerId)?.destroy();
+  const fast=new FastDrawingLink({initiator:true,
+    sendSignal:message=>link?.sendTo(peer.peerId,message),
+    onReady:()=>sendDrawingSnapshot(peer.peerId),
+    onFallback:()=>sendDrawingSnapshot(peer.peerId),
+  });
+  fastDrawings.set(peer.peerId,fast);fast.start();
+}
+function sendDrawing(peerId,message){
+  const packet=message.frameSeq?message:{...message,frameSeq:++drawingFrameSeq,sessionId:state.sessionId,roundId:state.round.id};
+  if(fastDrawings.get(peerId)?.send(packet))return true;
+  return link?.sendTo(peerId,packet)||false;
+}
+function broadcastDrawing(message){
+  const packet={...message,frameSeq:++drawingFrameSeq,sessionId:state.sessionId,roundId:state.round.id};
+  for(const peer of link?.audience||[])sendDrawing(peer.peerId,packet);
 }
 function updateBoardConnection() {
   const online=Boolean(link?.connected);
@@ -5715,23 +6382,62 @@ function controllerStatus(status,message) {
   if(status!=='connected') {
     const interrupted=['error','disconnected','reconnecting'].includes(status);
     hideSecret(); $('#controller-game').hidden=!Boolean(link?.connected&&remoteState); $('#controller-waiting').hidden=false;
-    $('#controller-waiting').innerHTML=`<h2>${interrupted?'컴퓨터와 연결을 확인해 주세요':'컴퓨터와 연결하고 있어요'}</h2><p class="connection-message">${esc(message||'잠시만 기다려 주세요.')}</p>${interrupted?button('controller-reconnect','다시 연결','primary'):''}<p class="help-text">컴퓨터와 아이패드의 인터넷 연결을 확인하고 컴퓨터에서 그림퀴즈를 열어 두세요. 컴퓨터를 새로고침했다면 새 QR 코드를 스캔해 주세요.</p>`;
+    $('#controller-waiting').innerHTML=`<h2>${interrupted?'컴퓨터와 연결을 확인해 주세요':'컴퓨터와 연결하고 있어요'}</h2><p class="connection-message">${esc(message||'잠시만 기다려 주세요.')}</p>${interrupted?button('controller-reconnect','다시 연결','primary'):''}<p class="help-text">화면을 열어 두면 자동으로 다시 연결합니다. 처음 허용한 아이패드는 새로고침해도 다시 승인할 필요가 없습니다. 진행 컴퓨터를 새로고침했다면 새 QR 코드를 스캔해 주세요.</p>`;
   }
 }
+let controllerRoomId='', controllerAwaitingState=true;
+function pauseControllerCommand(awaitState=true) {
+  clearTimeout(requestTimer);requestTimer=null;
+  if(pendingCommand){pendingCommand.paused=true;pendingCommand.awaitingState=awaitState;}
+}
+function sendPendingControllerCommand() {
+  const command=pendingCommand;if(!command)return;
+  clearTimeout(requestTimer);requestTimer=null;
+  if(!link?.connected||controllerAwaitingState){pauseControllerCommand();return;}
+  if(command.attempts>=3){
+    pauseControllerCommand(false);
+    if(!command.timeoutNoticed){command.timeoutNoticed=true;toast('컴퓨터의 처리 결과를 아직 확인하지 못했습니다. 연결 다시 확인을 누르면 같은 요청을 안전하게 재확인합니다.');}
+    renderController();return;
+  }
+  command.paused=false;command.awaitingState=false;command.attempts++;
+  if(!link.send(command.message)){
+    pauseControllerCommand(command.attempts<3);
+    toast('요청을 보류했습니다. 연결이 복구되면 같은 요청으로 다시 확인합니다.');
+    renderController();return;
+  }
+  requestTimer=setTimeout(()=>{
+    if(pendingCommand!==command)return;
+    // A lost reply must never turn one click into two awards or two next rounds.
+    // Resend the original request and let the board return its cached result.
+    sendPendingControllerCommand();
+  },6000);
+}
+function resumeControllerCommand() {
+  if(!pendingCommand?.paused||!pendingCommand.awaitingState)return;
+  sendPendingControllerCommand();
+}
 function startControllerLink() {
+  const sameRoom=controllerRoomId===boardId;
+  pauseControllerCommand();controllerAwaitingState=true;
   if(link) link.destroy();
-  hideSecret();clearTimeout(requestTimer);pendingCommand=null;remoteReadyRound='';autoAttempted.clear();autoRetryAfterEnd.clear();autoRetryAfterRoster.clear();
+  hideSecret();remoteReadyRound='';
+  if(!sameRoom){
+    if(pendingCommand)toast('다른 교실로 연결하여 이전 요청의 확인을 중단했습니다. 이전 교실의 점수판을 확인해 주세요.');
+    pendingCommand=null;remoteState=null;remoteGuesses=[];autoAttempted.clear();autoRetryAfterEnd.clear();autoRetryAfterRoster.clear();autoJudgePausedRound='';
+  }else if(pendingCommand){pendingCommand.attempts=0;pendingCommand.timeoutNoticed=false;}
+  controllerRoomId=boardId;
   if(!/^gq-(?:[a-f0-9]{12}|[a-f0-9]{32})$/.test(boardId)) {
     $('#controller-waiting').innerHTML=`<h2>컴퓨터에 연결하기</h2><p>컴퓨터에서 <strong>아이패드 연결</strong>을 누르고 QR 코드를 스캔해 주세요. 연결 코드를 직접 입력할 수도 있어요.</p><form id="join-form"><label class="field-label" for="board-code">컴퓨터 연결 코드</label><input class="input code-input" id="board-code" name="code" placeholder="gq-…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required><button class="btn primary" type="submit" style="margin-top:12px">연결하기</button></form>`;
     return;
   }
   loadPrivateSettings();
   link=new ControllerLink(boardId,{
-    onStatus:controllerStatus,
+    onStatus(status,message){if(status!=='connected'){controllerAwaitingState=true;pauseControllerCommand();}controllerStatus(status,message);},
     onCode(code) { $('#controller-connection').textContent='컴퓨터에서 승인 대기';$('#controller-connection').className='connection-badge pending';$('#controller-waiting').innerHTML=`<h2>컴퓨터에서 연결을 허용해 주세요</h2><p>두 화면의 번호가 같은지 확인해 주세요.</p><div class="pair-code">${esc(code)}</div><p>컴퓨터에서 <strong>번호가 같아요 · 연결 허용</strong>을 누르면 준비가 끝납니다.</p>`; },
-    onConnected() { remoteReadyRound=''; $('#controller-waiting').hidden=true; $('#controller-game').hidden=false; },
-    onResumed() { controllerStatus('connected','컴퓨터와 다시 연결되었습니다.'); $('#controller-waiting').hidden=true; $('#controller-game').hidden=false; lastControllerSync=-Infinity; refreshControllerConnection(); },
-    onDisconnected() { hideSecret(); clearTimeout(requestTimer); pendingCommand=null; controllerStatus('disconnected','그림과 점수는 컴퓨터에 남아 있습니다. 다시 연결하면 이어서 진행할 수 있어요.'); },
+    onConnected() { controllerAwaitingState=true;remoteReadyRound=''; $('#controller-waiting').hidden=true; $('#controller-game').hidden=false; },
+    onResumed() { controllerAwaitingState=true;remoteReadyRound='';pauseControllerCommand();controllerStatus('connected','컴퓨터와 다시 연결되었습니다.'); $('#controller-waiting').hidden=true; $('#controller-game').hidden=false; lastControllerSync=-Infinity; refreshControllerConnection(); },
+    onDisconnected() { hideSecret();controllerAwaitingState=true;pauseControllerCommand();controllerStatus('disconnected','그림과 점수는 컴퓨터에 남아 있습니다. 자동으로 다시 연결하고 있어요.'); },
+    onRejected(){pauseControllerCommand(false);if(pendingCommand){pendingCommand=null;toast('출제자 연결이 종료되어 요청 확인을 중단했습니다. 컴퓨터의 그림과 점수판에서 처리 결과를 확인해 주세요.');renderController();}},
     onMessage:handleControllerMessage,
   });
   link.start();
@@ -5739,7 +6445,9 @@ function startControllerLink() {
 function refreshControllerConnection() {
   if(!isController||document.hidden||!link?.connected)return;
   const now=performance.now(); if(now-lastControllerSync<1000)return;
-  lastControllerSync=now; link.send({kind:'ping'});
+  lastControllerSync=now;
+  if(pendingCommand?.paused){pendingCommand.awaitingState=true;pendingCommand.attempts=0;pendingCommand.timeoutNoticed=false;controllerAwaitingState=true;}
+  link.send({kind:'ping'});
 }
 function handleControllerMessage(message) {
   if(!message || typeof message!=='object') return;
@@ -5759,13 +6467,14 @@ function handleControllerMessage(message) {
       }
       remoteState=incoming;
       remoteClock={remainingMs:incomingClock.remainingMs,running:incomingClock.running,scoringElapsedMs:Number.isFinite(incomingClock.scoringElapsedMs)&&incomingClock.scoringElapsedMs>=0?incomingClock.scoringElapsedMs:0,scoringRunning:incomingClock.scoringRunning===true&&!incoming.endedAt&&!incoming.round.winner,scoringStarted:incomingClock.scoringStarted===true,receivedAt:performance.now()};
-      prepareSecretForRound(); renderController();
+      controllerAwaitingState=false;
+      prepareSecretForRound();resumeControllerCommand();renderController();
       if(retryAutomatic)queueMicrotask(maybeAutoJudge);
     } catch(error) { toast(`진행 정보를 읽지 못했어요. ${error.message}`); }
   } else if(message.kind==='guesses' && remoteState && message.sessionId===remoteState.sessionId && message.roundId===remoteState.round.id) {
     remoteGuesses=Array.isArray(message.items)?message.items.filter(g=>g&&typeof g.id==='string'&&typeof g.teamId==='string'&&typeof g.text==='string'&&g.text.length<=80&&remoteState.teams.some(t=>t.id===g.teamId)).slice(0,1000):[];renderGuessList();maybeAutoJudge();
   } else if(message.kind==='ack' && pendingCommand?.requestId===message.requestId) {
-    const command=pendingCommand; pendingCommand=null; clearTimeout(requestTimer);
+    const command=pendingCommand; pendingCommand=null; clearTimeout(requestTimer);requestTimer=null;
     if(message.ok===true) { if(command.after) command.after(message); }
     else {
       if(message.code==='GAME_ENDED'&&command.message?.action==='award'&&command.message.guessId&&autoAttempted.has(command.message.guessId))autoRetryAfterEnd.add(command.message.guessId);
@@ -5777,17 +6486,11 @@ function handleControllerMessage(message) {
 }
 function sendCommand(action,extra={},after) {
   if(!link?.connected || !remoteState) { toast('먼저 컴퓨터와 연결해 주세요.'); return; }
+  if(controllerAwaitingState){toast('현재 진행 정보를 확인하고 있습니다. 잠시 뒤 다시 눌러 주세요.');return;}
   if(pendingCommand) { toast('컴퓨터의 응답을 기다리고 있습니다.'); return; }
   const message={kind:'command',sessionId:remoteState.sessionId,roundId:remoteState.round.id,requestId:makeDrawId('request'),action,...extra};
-  pendingCommand={requestId:message.requestId,after,message};
-  if(!link.send(message)) { pendingCommand=null; toast('요청을 보내지 못했습니다. 연결을 확인해 주세요.'); return; }
-  renderController();
-  requestTimer=setTimeout(()=>{
-    if(!pendingCommand || pendingCommand.requestId!==message.requestId) return;
-    // Retry exactly the same request id. The board deduplicates every command.
-    link.send(message);
-    requestTimer=setTimeout(()=>{if(pendingCommand?.requestId!==message.requestId)return;pendingCommand=null;toast('컴퓨터의 응답이 늦습니다. 점수판을 확인하고 다시 연결해 주세요.');renderController();},6000);
-  },6000);
+  pendingCommand={requestId:message.requestId,after,message,attempts:0,paused:false,awaitingState:false,timeoutNoticed:false};
+  sendPendingControllerCommand();renderController();
 }
 function renderController() {
   if(!remoteState) return;
@@ -5825,19 +6528,20 @@ function wireStroke(stroke,maxPoints=600){
   return {tool:stroke.tool,color:stroke.color,width:Math.round(stroke.width*100000)/100000,points:sampled};
 }
 function drawingSnapshot(){const strokes=draw?.serialize()||[];const limit=Math.max(2,Math.min(600,Math.floor(35000/Math.max(1,strokes.length))));return strokes.map(s=>wireStroke(s,limit));}
-function sendDrawingSnapshot(peerId){if(link&&draw)link.sendTo(peerId,{kind:'drawing',op:'snapshot',revision:drawingRevision,strokes:drawingSnapshot()});}
+function sendDrawingSnapshot(peerId){if(link&&draw)sendDrawing(peerId,{kind:'drawing',op:'snapshot',revision:drawingRevision,strokes:drawingSnapshot()});}
 function broadcastDrawingChange(){
   if(!draw||isController||isAudience)return;
   const strokes=draw.serialize();drawingRevision++;
   if(link){
-    if(!strokes.length)link.broadcast({kind:'drawing',op:'clear',revision:drawingRevision});
-    else if(strokes.length===previousDrawing.length+1)link.broadcast({kind:'drawing',op:'append',revision:drawingRevision,stroke:wireStroke(strokes.at(-1))});
-    else link.broadcast({kind:'drawing',op:'snapshot',revision:drawingRevision,strokes:drawingSnapshot()});
+    if(!strokes.length)broadcastDrawing({kind:'drawing',op:'clear',revision:drawingRevision});
+    else if(strokes.length===previousDrawing.length+1)broadcastDrawing({kind:'drawing',op:'append',revision:drawingRevision,stroke:wireStroke(strokes.at(-1))});
+    else broadcastDrawing({kind:'drawing',op:'snapshot',revision:drawingRevision,strokes:drawingSnapshot()});
   }
   previousDrawing=strokes;
 }
 function sendGuesses(){if(!isController&&!isAudience&&link?.connected)link.send({kind:'guesses',sessionId:state.sessionId,roundId:state.round.id,items:guesses.map(g=>({id:g.id,roundId:g.roundId,teamId:g.teamId,text:g.text,buzz:g.buzz,at:g.at,elapsedMs:g.elapsedMs,arrivalSeq:g.arrivalSeq}))});}
 function handleAudienceMessage(message,peer){
+  if(message?.kind==='drawing-signal'&&['spectator','team'].includes(peer?.role)){fastDrawings.get(peer.peerId)?.receiveSignal(message);return;}
   if(message?.kind==='sync'&&['spectator','team'].includes(peer?.role)){
     const now=performance.now();if(now-(audienceSyncTimes.get(peer.peerId)??-Infinity)<1000)return;
     audienceSyncTimes.set(peer.peerId,now);sendBoardState(peer.peerId);sendDrawingSnapshot(peer.peerId);return;
@@ -5882,27 +6586,31 @@ function maybeAutoJudge(){
   autoAttempted.add(first.id);hideSecret();
   sendCommand('award',{targetType:'team',targetId:first.teamId,guessId:first.id},()=>toast(`${remoteState.teams.find(t=>t.id===first.teamId)?.name||'참가 반'}의 첫 일치 답안을 접수 시점의 점수로 처리했습니다.`));
 }
-function audienceURL(value='watch'){
+function audienceURL(value='join'){
   const url=new URL(location.href);url.search='';url.searchParams.set('v',LINK_VERSION);
-  url.hash=value==='watch'?`watch=${encodeURIComponent(link.id)}`:`team=${encodeURIComponent(link.id)}&id=${encodeURIComponent(value)}`;
+  url.hash=value==='watch'?`watch=${encodeURIComponent(link.id)}`:value==='join'?`join=${encodeURIComponent(link.id)}`:`team=${encodeURIComponent(link.id)}&id=${encodeURIComponent(value)}`;
   return url.href;
 }
-function showInviteDialog(selected='watch'){
+async function copyRoomInvite(){
+  if(!canInviteDevices()){toast('참가 주소를 준비 중입니다. 잠시 뒤 다시 눌러 주세요.');return;}
+  try{await navigator.clipboard.writeText(audienceURL());toast('참가 주소를 복사했습니다. 다른 반에서 열고 우리 반만 고르면 바로 참가합니다.');}
+  catch{showInviteDialog();$('#invite-url').select();toast('선택된 주소를 복사해 주세요.');}
+}
+function showInviteDialog(selected='join'){
   if(!canInviteDevices()){showPairDialog();return;}
   const guests=link.audience||[];
-  openDialog('다른 교실에서 함께하기',`
-    <p>참관용은 그림과 점수만 볼 수 있습니다. 반 대항 참가용은 해당 반의 답을 제출할 수 있고, 처음 연결할 때 진행 컴퓨터의 승인이 필요합니다.</p>
-    <p class="notice room-link-note">일반 주소를 <strong>다른 기기·브라우저에서 열면 새 방</strong>이 시작됩니다. 아래 <strong>초대 주소는 현재 방</strong>으로 연결됩니다.</p>
-    <div class="invite-role-heading"><label class="field-label" for="invite-role">초대할 화면</label>${button('add-teams',`${icon('plus')}반 · 팀 추가`,'secondary small','data-return-to="invite"')}</div>
-    <select class="input" id="invite-role"><option value="watch">참관만 하기 · 그림과 점수 보기</option>${state.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} · 반 대항 참가</option>`).join('')}</select>
-    <div class="qr-box" id="invite-qr" style="margin:18px auto"></div><label class="field-label" for="invite-url">공유할 주소</label><input class="input join-link" id="invite-url" readonly>
-    <p class="help-text">선택한 주소를 해당 교실 컴퓨터에서 여세요. 제시어와 일치하는 첫 답안에 자동으로 점수를 줍니다. 표현이 다른 답과 정답 도전은 아이패드에서 직접 판정할 수 있습니다.</p>
-    <details><summary>현재 연결된 교실 ${guests.length}개</summary><ul>${guests.length?guests.map(p=>`<li>${p.role==='spectator'?'참관 교실':esc(state.teams.find(t=>t.id===p.teamId)?.name||'참가 반')}</li>`).join(''):'<li>아직 연결된 교실이 없습니다.</li>'}</ul></details>
-    <p class="help-text">각 교실에서 이 HTTPS 사이트를 열고 인터넷에 연결해 주세요. 진행 컴퓨터와 아이패드 리모컨을 열어 두면 최대 30개 교실 화면을 연결할 수 있습니다.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('copy-invite','주소 복사')+'<a class="btn secondary" id="open-invite" target="_blank" rel="noopener noreferrer">화면 열기</a>'+button('close-dialog','닫기','primary'),'invite');
-  $('#invite-role').value=state.teams.some(team=>team.id===selected)?selected:'watch';
+  openDialog('주소 하나로 함께하기',`
+    <p class="notice">이 주소를 공유하면 <strong>현재 그림이 바로 열립니다.</strong> 다른 반에서는 <strong>우리 반만 선택</strong>하면 답안을 보낼 수 있습니다. 컴퓨터의 별도 승인은 필요 없습니다.</p>
+    <div class="invite-role-heading"><label class="field-label" for="invite-role">공유할 주소</label>${button('add-teams',`${icon('plus')}반 · 팀 추가`,'secondary small','data-return-to="invite"')}</div>
+    <select class="input" id="invite-role"><option value="join">모든 반 공통 · 열어서 우리 반 선택</option><option value="watch">그림과 점수 먼저 보기</option>${state.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} · 바로 참가</option>`).join('')}</select>
+    <div class="qr-box" id="invite-qr" style="margin:18px auto"></div><input class="input join-link" id="invite-url" aria-label="공유할 참가 주소" readonly>
+    <p class="help-text">특정 반을 고르면 그 반으로 바로 참가하는 주소를 만들 수 있습니다. 출제자의 제시어와 점수 조작 권한은 공유되지 않습니다.</p>
+    <details><summary>현재 연결된 교실 ${guests.length}개</summary><ul>${guests.length?guests.map(p=>`<li>${p.role==='spectator'?'그림을 보는 교실':esc(state.teams.find(t=>t.id===p.teamId)?.name||'참가 반')}</li>`).join(''):'<li>아직 연결된 교실이 없습니다.</li>'}</ul></details>
+    <p class="help-text">진행 컴퓨터와 아이패드 화면을 열어 두세요. 진행 컴퓨터를 새로고침하면 새 방 주소가 만들어지므로 새 주소를 공유해 주세요.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('copy-invite','참가 주소 복사','primary')+button('close-dialog','닫기'),'invite');
+  $('#invite-role').value=['join','watch'].includes(selected)||state.teams.some(team=>team.id===selected)?selected:'join';
   updateInvite();
 }
-function updateInvite(){const url=audienceURL($('#invite-role').value);$('#invite-url').value=url;$('#open-invite').href=url;try{const qr=globalThis.qrcode(0,'M');qr.addData(url);qr.make();$('#invite-qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});}catch{$('#invite-qr').textContent='아래 주소를 사용해 주세요.';}}
+function updateInvite(){const url=audienceURL($('#invite-role').value);$('#invite-url').value=url;try{const qr=globalThis.qrcode(0,'M');qr.addData(url);qr.make();$('#invite-qr').innerHTML=qr.createSvgTag({cellSize:4,margin:16,scalable:true});}catch{$('#invite-qr').textContent='아래 주소를 사용해 주세요.';}}
 
 function teamNameKey(name) { return name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase(); }
 function planTeamAdditions(raw,teams=state.teams) {
@@ -6185,7 +6893,7 @@ function exportScores() {
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='그림퀴즈_누적점수.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function showHelp() {
-  openDialog('그려볼까요? 사용 안내',`<ol class="setup-steps"><li><strong>컴퓨터에서 준비:</strong> 참가자 · 설정에서 팀·반과 개인 이름, 제한 시간을 정합니다. 점수판에서 팀·반 또는 개인을 고르고 이름을 입력한 뒤 추가하기를 누르면 바로 등록됩니다. 각 이름 옆 지우기로 빼고 지운 항목에서 복구할 수 있습니다.</li><li><strong>아이패드 연결:</strong> 컴퓨터의 아이패드 연결 버튼을 누르고 QR 코드를 스캔합니다. 두 기기의 6자리 번호가 같으면 컴퓨터에서 연결을 허용합니다.</li><li><strong>제시어 확인:</strong> 아이패드에서 제시어 보기를 누릅니다. 제시어 설정에서 분야, 내 제시어 목록, 이번 문제를 직접 지정할 수 있습니다.</li><li><strong>그림과 정답:</strong> 전자칠판에 첫 선을 그리거나 문제 시작을 누르면 점수 시간이 시작됩니다. 정답이 나오면 아이패드에서 맞힌 개인이나 팀을 선택하세요. 100점부터 10초마다 10점씩 줄어들며 최소 10점이 자동으로 더해집니다. 잠시 멈춤을 누르면 시간과 점수 감소가 함께 멈춥니다.</li><li><strong>색과 저장:</strong> 기본 16색이나 직접 고른 색을 사용합니다. 오른쪽 버튼은 누르는 동안 지우개로 쓰며, PNG 저장으로 흰 배경 그림 파일을 받습니다.</li><li><strong>게임 종료:</strong> 최종 순위와 시상 화면을 모두에게 표시합니다. 게임 계속하기로 돌아오거나 명단을 유지한 새 게임을 시작할 수 있습니다.</li><li><strong>다음 문제:</strong> 잘못 고른 정답자는 취소할 수 있습니다. 다음 문제로 넘어가면 그림과 시간이 새로 준비됩니다.</li></ol><div class="notice">컴퓨터 화면을 전자칠판에 복제해도 제시어는 나오지 않습니다. 아이패드 자체는 화면 공유하지 마세요. 제시어는 30초 뒤, 앱 전환·화면 잠금·연결 끊김 때 자동으로 가려집니다.</div><p class="help-text">${esc(CONNECTION_HELP)} 컴퓨터 그림판과 수동 점수 기능은 연결 없이도 사용할 수 있습니다.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('close-dialog','알겠어요','primary'),'help');
+  openDialog('그려볼까요? 사용 안내',`<ol class="setup-steps"><li><strong>컴퓨터에서 준비:</strong> 참가자 · 설정에서 팀·반과 개인 이름, 제한 시간을 정합니다. 점수판에서 팀·반 또는 개인을 고르고 이름을 입력한 뒤 추가하기를 누르면 바로 등록됩니다. 각 이름 옆 지우기로 빼고 지운 항목에서 복구할 수 있습니다.</li><li><strong>아이패드 연결:</strong> 컴퓨터의 아이패드 연결 버튼을 누르고 QR 코드를 스캔합니다. 두 기기의 6자리 번호가 같으면 컴퓨터에서 연결을 허용합니다.</li><li><strong>다른 반과 함께:</strong> 참가 주소 복사를 눌러 공유하세요. 다른 반은 주소를 열고 우리 반을 선택하면 바로 참가합니다. 특정 반 주소를 공유하면 선택도 필요 없습니다.</li><li><strong>제시어 확인:</strong> 아이패드에서 제시어 보기를 누릅니다. 제시어 설정에서 분야, 내 제시어 목록, 이번 문제를 직접 지정할 수 있습니다.</li><li><strong>그림과 정답:</strong> 전자칠판에 첫 선을 그리거나 문제 시작을 누르면 점수 시간이 시작됩니다. 정답이 나오면 아이패드에서 맞힌 개인이나 팀을 선택하세요. 100점부터 10초마다 10점씩 줄어들며 최소 10점이 자동으로 더해집니다. 잠시 멈춤을 누르면 시간과 점수 감소가 함께 멈춥니다.</li><li><strong>색과 저장:</strong> 기본 16색이나 직접 고른 색을 사용합니다. 오른쪽 버튼은 누르는 동안 지우개로 쓰며, PNG 저장으로 흰 배경 그림 파일을 받습니다.</li><li><strong>게임 종료:</strong> 최종 순위와 시상 화면을 모두에게 표시합니다. 게임 계속하기로 돌아오거나 명단을 유지한 새 게임을 시작할 수 있습니다.</li><li><strong>다음 문제:</strong> 잘못 고른 정답자는 취소할 수 있습니다. 다음 문제로 넘어가면 그림과 시간이 새로 준비됩니다.</li></ol><div class="notice">컴퓨터 화면을 전자칠판에 복제해도 제시어는 나오지 않습니다. 아이패드 자체는 화면 공유하지 마세요. 제시어는 30초 뒤, 앱 전환·화면 잠금·연결 끊김 때 자동으로 가려집니다.</div><p class="help-text">${esc(CONNECTION_HELP)} 컴퓨터 그림판과 수동 점수 기능은 연결 없이도 사용할 수 있습니다.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('close-dialog','알겠어요','primary'),'help');
 }
 function requestNext() {
   const current=isController?remoteState:state;
@@ -6209,6 +6917,7 @@ async function handleAction(action,el) {
     case 'copy-pair-url':try { await navigator.clipboard.writeText(pairingURL());toast('연결 주소를 복사했습니다.'); } catch { $('#pair-url').select();toast('연결 주소를 선택했습니다. 복사해 주세요.'); }break;
     case 'controller-reconnect':if(link?.connected){lastControllerSync=-Infinity;refreshControllerConnection();toast('최신 진행 정보를 다시 확인하고 있어요.');}else startControllerLink();break;
     case 'invite':showInviteDialog();break;
+    case 'copy-room-invite':await copyRoomInvite();break;
     case 'end-game':
       hideSecret();if(isController)sendCommand('end');else{closeDialog();applyBoardAction('end',{});$('#board-results')?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}break;
     case 'resume-game':if(isController)sendCommand('resume');else{applyBoardAction('resume',{});toast('게임을 이어갑니다. 문제 시작·계속 버튼으로 시간을 재개하세요.');}break;
@@ -6249,7 +6958,7 @@ async function handleAction(action,el) {
     case 'reroll-word':replacePrompt(false);break;
     case 'export-scores':exportScores();break;
     case 'new-game':confirmDialog('새 게임을 시작할까요?','그림퀴즈 누적 점수를 0점으로 만들고 첫 문제부터 시작합니다. 참가자 명단과 인물퀴즈 점수는 유지됩니다.','confirm-new-game','새 게임 시작');break;
-    case 'confirm-new-game':state={...createDrawState(),teams:state.teams,people:state.people,settings:state.settings};preparedRound='';guesses=[];guessSequence=0;guessRequests.clear();teamGuessTimes.clear();processedCommands.clear();draw.clear();resetClock();changed();link?.broadcast({kind:'drawing',op:'snapshot',revision:drawingRevision,strokes:[]});sendGuesses();closeDialog();break;
+    case 'confirm-new-game':state={...createDrawState(),teams:state.teams,people:state.people,settings:state.settings};preparedRound='';guesses=[];guessSequence=0;guessRequests.clear();teamGuessTimes.clear();processedCommands.clear();draw.clear();resetClock();changed();broadcastDrawing({kind:'drawing',op:'snapshot',revision:drawingRevision,strokes:[]});sendGuesses();closeDialog();break;
   }
 }
 document.addEventListener('click',event=>{
@@ -6277,7 +6986,7 @@ document.addEventListener('keydown',event=>{
   else if(event.key.toLowerCase()==='e')handleAction('tool',$('[data-tool="eraser"]'));
   else if(event.key.toLowerCase()==='p')handleAction('tool',$('[data-tool="pen"]'));
 });
-document.addEventListener('visibilitychange',()=>{if(isController){hideSecret();refreshControllerConnection();}else saveDrawing();});
+document.addEventListener('visibilitychange',()=>{if(isController){hideSecret();refreshControllerConnection();}else saveDrawing();if(!document.hidden&&(isController||link?.connected||link?.audience?.length))keepScreenAwake();});
 window.addEventListener('pageshow',()=>{if(isController){hideSecret();refreshControllerConnection();}});
 window.addEventListener('blur',()=>{if(isController)hideSecret();});
 window.addEventListener('pagehide',()=>{if(isController)hideSecret();else saveDrawing();});
@@ -6286,14 +6995,14 @@ $('#pen-width').addEventListener('input',event=>{draw.setWidth(Number(event.targ
 document.addEventListener('change',event=>{if(event.target.id==='invite-role')updateInvite();if(!isController&&!isAudience&&event.target.dataset.rosterField){try{updateNameImmediately(event.target);}catch(error){toast(error.message);}}});
 
 if(isAudience){
-  initAudience({boardId:hash.get('watch')||hash.get('team'),role:hash.has('team')?'team':'spectator',teamId:hash.get('id')||''});
+  initAudience({boardId:hash.get('join')||hash.get('watch')||hash.get('team'),role:hash.has('team')?'team':'spectator',teamId:hash.get('id')||'',join:hash.has('join')});
 }else if(isController) {
   $('#controller-view').hidden=false;startControllerLink();
 } else {
   $('#board-view').hidden=false;$('#board-header-actions').hidden=false;
   const colors=[['#142239','진한 남색'],['#111111','검정'],['#ffffff','흰색'],['#8b95a5','회색'],['#3764f4','파랑'],['#45b6f2','하늘색'],['#20c4c7','청록'],['#13a58f','초록'],['#8ccf3f','연두'],['#f7d54a','노랑'],['#f29a38','주황'],['#e65050','빨강'],['#e65b9b','분홍'],['#ac82ed','연보라'],['#7750bd','보라'],['#8d6046','갈색']];
   $('#color-palette').innerHTML=colors.map(([color,name])=>`<button class="color-swatch ${color===penColor?'active':''}" data-action="color" data-color="${color}" style="--swatch:${color};--color:${color};background:${color}" aria-label="${name}" aria-pressed="${color===penColor}"></button>`).join('');
-  draw=new DrawingBoard($('#drawing-canvas'),{onChange(){if(!draw)return;$('#draw-undo').disabled=Boolean(state.endedAt)||!draw.canUndo;$('#draw-redo').disabled=Boolean(state.endedAt)||!draw.canRedo;$('#canvas-empty').classList.toggle('hidden',!draw.isEmpty);broadcastDrawingChange();clearTimeout(drawingSaveTimer);drawingSaveTimer=setTimeout(saveDrawing,450);},onDraw(){$('#canvas-empty').classList.add('hidden');ensureRoundStarted();},onPreview(stroke){if(link)link.broadcast({kind:'drawing',op:'preview',revision:drawingRevision,stroke:stroke?wireStroke(stroke):null});}});
+  draw=new DrawingBoard($('#drawing-canvas'),{onChange(){if(!draw)return;$('#draw-undo').disabled=Boolean(state.endedAt)||!draw.canUndo;$('#draw-redo').disabled=Boolean(state.endedAt)||!draw.canRedo;$('#canvas-empty').classList.toggle('hidden',!draw.isEmpty);broadcastDrawingChange();clearTimeout(drawingSaveTimer);drawingSaveTimer=setTimeout(saveDrawing,450);},onDraw(){$('#canvas-empty').classList.add('hidden');ensureRoundStarted();},onPreview(stroke){broadcastDrawing({kind:'drawing',op:'preview',revision:drawingRevision,stroke:stroke?wireStroke(stroke,160):null});}});
   draw.setColor(penColor);draw.setWidth(5);draw.setTouchEnabled(readJSON('gureo-ui.v1',{touch:true}).touch!==false);
   try{draw.load(readJSON(DRAWING_STORE,[]));}catch{toast('저장된 그림을 읽지 못했습니다. 새 그림판으로 시작합니다.');}
   renderBoard();startBoardLink();saveBoard();
