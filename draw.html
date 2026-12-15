@@ -605,6 +605,31 @@ body.modal-open { overflow: hidden; }
   .board-card, .scoreboard { box-shadow: none; break-inside: avoid; }
 }
 
+/* Named participants and private prompt preparation. */
+.presence-panel{margin:0 0 18px;padding:14px 18px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.presence-panel>summary{cursor:pointer;color:var(--ink);font-size:14px;line-height:1.7}
+.presence-panel>summary strong{font-size:16px;margin-right:12px}
+.presence-panel>summary span{color:#62748c;font-weight:500}
+.presence-list{display:flex;gap:8px;flex-wrap:wrap;max-height:172px;overflow:auto;padding-top:12px}
+.presence-list>.help-text{margin:0}.presence-anonymous{width:100%}
+.presence-chip{display:flex;gap:9px;align-items:center;border:1px solid #cfe2d9;background:#f2faf6;border-radius:12px;padding:9px 12px;max-width:100%}
+.presence-chip strong{display:block;font-size:14px;overflow-wrap:anywhere}.presence-chip small{display:block;font-size:12px;color:#576d65;margin-top:2px;overflow-wrap:anywhere}
+.presence-dot{width:8px;height:8px;border-radius:100%;background:#15956d;flex-shrink:0}
+.presence-chip.is-offline{background:#f5f6f8;border-color:#e3e7eb}.presence-chip.is-offline small{color:#7e8591}.presence-chip.is-offline .presence-dot{background:#9fa7b3}
+.prompt-range-card{display:flex;gap:16px;justify-content:space-between;align-items:center;background:#eef3ff;border:1px solid #d2ddff;border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.prompt-range-card strong{font-size:17px;overflow-wrap:anywhere}.prompt-range-card p{margin:6px 0 0;color:#5b6e8f;font-size:13px;line-height:1.6}.prompt-range-card .btn{flex-shrink:0}
+.prompt-mode-field,.prompt-category-field{border:0;padding:0;margin:22px 0}.prompt-mode-field legend,.prompt-category-field legend{font-size:16px;font-weight:750;margin-bottom:10px}.prompt-category-field legend small{font-size:12px;font-weight:500;color:#6b7d93;margin-left:5px}
+.prompt-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.prompt-mode{position:relative;display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;font-size:13px;background:#fff}
+.prompt-mode input{align-self:flex-start;accent-color:#3764f4;width:17px;height:17px;margin:0}
+.prompt-mode small{font-size:11px;color:#64748b;line-height:1.5}.prompt-mode:has(input:checked){border-color:#3764f4;background:#eef3ff;box-shadow:0 0 0 1px #3764f4}
+.prompt-category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.prompt-category{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;min-height:40px;padding:9px;cursor:pointer;font-size:12px;background:#fff;line-height:1.4}
+.prompt-category input{margin:0;accent-color:#3764f4;flex-shrink:0}.prompt-category small{margin-left:auto;color:#8b97aa;font-size:10px}.prompt-category:has(input:checked){background:#edf3ff;border-color:#8ba7fa;color:#244cc4;font-weight:650}
+.prompt-category-all{margin-bottom:8px;font-size:14px}.prompt-category-field:disabled{opacity:.5}.prompt-selection-note{font-size:13px;line-height:1.7;background:#f2f6fb;border-radius:10px;padding:12px;color:#435c7b}
+#custom-word-count{font-size:12px;color:#3764f4}.prompt-save{width:100%}.prompt-direct{border-top:1px solid var(--line);padding-top:18px;margin-top:22px}.prompt-direct summary{cursor:pointer;font-size:13px;font-weight:650;line-height:1.7}
+@media(max-width:560px){.presence-panel{padding:12px}.presence-panel>summary span{display:block}.presence-chip{padding:8px 10px}.prompt-range-card{flex-wrap:wrap}.prompt-range-card .btn{width:100%}.prompt-mode-grid{grid-template-columns:1fr}.prompt-mode{display:grid;grid-template-columns:18px 1fr;padding:10px}.prompt-mode small{grid-column:2}.prompt-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.prompt-category-field legend small{display:block;margin-left:0}}
+
 </style>
 </head>
 <body>
@@ -639,6 +664,7 @@ body.modal-open { overflow: hidden; }
         <button class="btn ghost icon" data-action="timer-reset" aria-label="시간 다시 맞추기" title="시간 다시 맞추기"><span data-icon="refresh"></span></button>
       </div>
     </section>
+    <details class="presence-panel" id="board-presence" open><summary><strong>참가 현황</strong><span id="board-presence-summary">참가자를 기다리고 있어요</span></summary><div class="presence-list" id="board-presence-list"></div></details>
     <section class="game-results-panel" id="board-results" aria-label="게임 최종 결과" tabindex="-1" hidden></section>
     <div class="board-layout" id="board-play-area">
       <section class="board-card" aria-label="그림판">
@@ -656,6 +682,7 @@ body.modal-open { overflow: hidden; }
               <button class="tool-button" data-action="clear-drawing" aria-label="그림 모두 지우기" title="그림 모두 지우기"><span data-icon="trash"></span></button>
             </div>
             <button class="tool-button save-drawing-button" data-action="save-drawing" title="현재 그림을 흰 배경의 PNG 파일로 저장"><span data-icon="download"></span><span>PNG 저장</span></button>
+            <button class="btn ghost small" id="board-save-previous" data-action="save-previous-drawing" title="자동으로 넘어가기 전 그림을 PNG 파일로 저장" hidden>직전 그림 저장</button>
           </div>
           <div class="tool-group" id="color-palette" role="group" aria-label="펜 색상"></div>
         </div>
@@ -702,6 +729,7 @@ body.modal-open { overflow: hidden; }
     <section class="game-results-panel" id="controller-results" aria-label="게임 최종 결과" tabindex="-1" hidden></section>
     <div id="controller-game" hidden>
       <section class="round-strip"><div class="round-number">ROUND <strong id="controller-round">01</strong><span id="controller-points"></span></div><div class="draw-header-actions"><span class="current-points" id="controller-current-points" title="10초마다 10점씩 줄어들며 최소 10점입니다. 일시정지하면 점수도 유지됩니다.">현재 정답 점수 100점</span><span class="round-timer" data-timer aria-label="남은 시간">01:30</span><button class="btn secondary" data-action="timer" id="controller-timer-button">시작</button></div></section>
+      <section class="prompt-range-card"><div><strong id="prompt-range-label">전체 랜덤</strong><p id="prompt-setup-note">시작 전에 제시어 범위를 골라 주세요.</p></div><button class="btn secondary" data-action="word-settings">제시어 설정</button></section>
       <section class="secret-card" id="secret-card" aria-label="출제자만 보는 제시어">
         <p class="secret-eyebrow"><span data-icon="lock"></span>아이패드에서만 확인하는 제시어</p>
         <div id="secret-cover" class="secret-cover"><span data-icon="eye-off"></span><strong>제시어가 가려져 있어요</strong><span>화면을 다른 사람에게 보여 주기 전에 가려 주세요.</span></div>
@@ -709,19 +737,21 @@ body.modal-open { overflow: hidden; }
         <div class="secret-actions"><button class="btn primary" data-action="reveal" id="reveal-button"><span data-icon="eye"></span>제시어 보기</button><button class="btn secondary" data-action="word-settings">제시어 설정</button></div>
       </section>
       <p class="help-text" id="word-source-note"></p>
-      <section class="control-card hidden" id="guess-card"><div class="panel-head"><div><h2>다른 반의 정답 도전</h2><p>제시어와 일치하는 첫 답안을 자동 정답 처리합니다.</p></div></div><p class="help-text">띄어쓰기·문장부호·영문 대소문자 차이는 허용합니다. 표현이 다른 답은 직접 판정해 주세요. 자동 판정을 위해 아이패드에서 이 화면을 열어 두세요.</p><div id="guess-list" class="participant-connection-list"></div></section>
+      <details class="presence-panel" id="controller-presence" open><summary><strong>참가 현황</strong><span id="controller-presence-summary">참가자를 기다리고 있어요</span></summary><div class="presence-list" id="controller-presence-list"></div></details>
+      <section class="control-card hidden" id="guess-card"><div class="panel-head"><div><h2>참가자의 정답 도전</h2><p>제시어와 일치하는 첫 답안을 자동 정답 처리합니다.</p></div></div><p class="help-text">띄어쓰기·문장부호·영문 대소문자 차이는 허용합니다. 표현이 다른 답은 직접 판정해 주세요. 자동 판정을 위해 아이패드에서 이 화면을 열어 두세요.</p><div id="guess-list" class="participant-connection-list"></div></section>
       <section class="control-card">
-        <div class="panel-head"><div><h2>누가 맞혔나요?</h2><p id="winner-instruction">정답자를 누르면 컴퓨터 점수판에 바로 반영됩니다.</p></div><span data-icon="trophy"></span></div>
+        <div class="panel-head"><div><h2>누가 맞혔나요?</h2><p id="winner-instruction">정답자를 누르면 점수를 더하고 바로 다음 문제를 준비합니다.</p></div><span data-icon="trophy"></span></div>
         <div class="segment-control" role="group" aria-label="정답자 유형"><button class="segment active" data-action="target-tab" data-type="team" aria-pressed="true">팀 · 반</button><button class="segment" data-action="target-tab" data-type="person" aria-pressed="false">개인</button></div>
         <div class="target-grid" id="controller-targets"></div>
         <p class="notice hidden" id="controller-winner" role="status"></p>
-        <div class="control-footer"><button class="btn ghost" data-action="undo-winner" id="controller-undo-winner" disabled>정답자 선택 취소</button><button class="btn primary" data-action="next" id="controller-next">다음 문제 <span data-icon="arrow"></span></button></div>
+        <div class="control-footer"><button class="btn ghost" data-action="undo-winner" id="controller-undo-winner" disabled>직전 정답 취소</button><button class="btn secondary" data-action="next" id="controller-next">제시어 넘기기 <span data-icon="arrow"></span></button></div>
+        <p class="help-text">다음 문제의 첫 선을 그리기 전까지 직전 정답을 취소할 수 있어요. 새 제시어는 제시어 보기로 확인합니다.</p>
       </section>
       <div class="control-footer"><button class="btn secondary" data-action="timer-reset">시간 다시 맞추기</button><button class="btn ghost" data-action="controller-reconnect">연결 다시 확인</button><button class="btn secondary" data-action="end-game" id="controller-end-game">게임 종료</button></div>
       <p class="help-text">연결 서버는 그림·점수·제출 답안을 잠시 전달합니다. 제시어 자체는 이 아이패드에만 보관합니다. 앱을 잠시 벗어나면 제시어가 자동으로 가려집니다.</p>
     </div>
   </main>
-  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.15 실시간 그림 · 간편 참가 개선</p>
+  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.15 이름으로 참가 · 24개 분류 · 내 제시어 개선</p>
 </div>
 <dialog class="modal" id="app-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
@@ -3503,6 +3533,149 @@ function updateRosterEntry(state, { type, id, name, teamId } = {}) {
 
 return { addRosterEntries, removeRosterEntry, restoreRosterEntry, updateRosterEntry, normalizeRosterArchive };
 })();
+const DrawParticipants = (() => {
+const { makeDrawId, createDrawState, normalizeDrawState, exportPublicState, awardWinner, undoWinner, nextDrawRound, adjustScore, scoreOf, getDrawRankings, importQuizRoster, SPEED_SCORE_RULES, scoreForElapsed, scoringElapsedMs, startScoring, pauseScoring, endDrawGame, resumeDrawGame } = DrawModel;
+const { addRosterEntries, removeRosterEntry, restoreRosterEntry, updateRosterEntry, normalizeRosterArchive } = DrawRoster;
+
+const TOKEN_PATTERN = /^[a-f\d]{64}$/;
+const ID_PATTERN = /^[-\w.:]{1,180}$/;
+const TYPES = new Set(['team', 'person', 'spectator']);
+
+function problem(message, code = 'INVALID_PARTICIPANT') {
+  const error = new Error(message);
+  error.name = 'DrawParticipantError'; error.code = code;
+  return error;
+}
+function object(value) { return value && typeof value === 'object' && !Array.isArray(value); }
+function name(value, optional = false) {
+  if (value === undefined && optional) return '';
+  if (typeof value !== 'string' || /[,\u0000-\u001f\u007f]/u.test(value)) throw problem('참가 이름은 줄바꿈이나 쉼표 없이 입력해 주세요.');
+  const clean = value.normalize('NFC').trim().replace(/\s+/gu, ' ');
+  if ((!optional && !clean) || clean.length > 80) throw problem('참가 이름은 1~80자로 입력해 주세요.');
+  return clean;
+}
+function key(value) { return value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase(); }
+function teamIdentifier(value) {
+  if (value === undefined || value === '') return '';
+  if (typeof value !== 'string' || !ID_PATTERN.test(value)) throw problem('선택한 팀 · 반을 확인해 주세요.', 'MISSING_TEAM');
+  return value;
+}
+function safeProfile(raw) {
+  if (!object(raw) || !TYPES.has(raw.type)) throw problem('반 · 팀, 개인, 참관 중 참가 방식을 선택해 주세요.');
+  const type = raw.type;
+  const result = { type, name: name(raw.name, type === 'team'), teamId: '', teamName: '' };
+  if (type !== 'spectator') result.teamId = teamIdentifier(raw.teamId);
+  if (type === 'team' && !result.teamId) result.teamName = name(raw.teamName);
+  if (type === 'person' && raw.teamName) throw problem('개인 참가의 소속 반은 목록에서 선택해 주세요.', 'MISSING_TEAM');
+  return result;
+}
+
+/**
+ * Host-only identity registry. A participant credential is never included in a
+ * public projection or score event. The transport peer is the authority for a
+ * submitted answer; target IDs supplied inside an answer are not trusted.
+ * Apply register().state before acknowledging its returned participant.
+ */
+class ParticipantRegistry {
+  constructor({ limit = 500, now = () => Date.now(), onlineWindowMs = 30000 } = {}) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) throw problem('참가자 연결 한도를 확인해 주세요.');
+    if (typeof now !== 'function') throw problem('참가자 시각 설정이 올바르지 않습니다.');
+    if (!Number.isFinite(onlineWindowMs) || onlineWindowMs < 1) throw problem('참가자 연결 확인 시간을 확인해 주세요.');
+    this._limit = limit; this._now = now; this._onlineWindowMs = onlineWindowMs;
+    this._members = new Map(); this._peers = new Map();
+  }
+  _time() {
+    const value = this._now();
+    return Number.isFinite(value) && value >= 0 ? Math.floor(value) : Date.now();
+  }
+  _public(record, state) {
+    const team = record.type === 'team' ? state.teams.find(item => item.id === record.teamId) : null;
+    const person = record.type === 'person' ? state.people.find(item => item.id === record.personId) : null;
+    const teamId = person?.teamId || team?.id || '';
+    const affiliation = team || state.teams.find(item => item.id === teamId);
+    return {
+      id: record.id, type: record.type,
+      name: person?.name || (record.defaultTeamName ? team?.name : record.name) || record.name,
+      teamId, teamName: affiliation?.name || '',
+      personId: record.type === 'person' ? record.personId : '',
+      targetType: team ? 'team' : person ? 'person' : '', targetId: team?.id || person?.id || '',
+      online: Boolean(record.peerId && this._peers.get(record.peerId) === record && this._time() - record.lastSeenAt <= this._onlineWindowMs),
+      joinedAt: record.joinedAt, lastSeenAt: record.lastSeenAt,
+    };
+  }
+  register(state, peerId, input) {
+    if (typeof peerId !== 'string' || !ID_PATTERN.test(peerId)) throw problem('참가 연결을 확인해 주세요.');
+    if (!object(input) || typeof input.token !== 'string' || !TOKEN_PATTERN.test(input.token)) throw problem('참가 정보를 새로 입력해 주세요.', 'INVALID_PARTICIPANT_TOKEN');
+    const profile = safeProfile(input.profile), token = input.token;
+    const previous = this._members.get(token);
+    if (!previous && this._members.size >= this._limit) throw problem('참가 명단이 가득 찼습니다. 진행자에게 알려 주세요.', 'PARTICIPANT_LIMIT');
+    let next = normalizeDrawState(state), changed = false, team = null;
+    // A failed update must leave the previously registered identity untouched.
+    const record = previous ? { ...previous } : { id: makeDrawId('participant'), personId: '', joinedAt: this._time() };
+    if (profile.type === 'team') {
+      if (profile.teamId) {
+        team = next.teams.find(item => item.id === profile.teamId);
+        if (!team) throw problem('선택한 팀 · 반이 없습니다. 다시 선택해 주세요.', 'MISSING_TEAM');
+      } else {
+        team = next.teams.find(item => key(item.name) === key(profile.teamName));
+        if (!team) {
+          const addition = addRosterEntries(next, { type: 'team', names: profile.teamName });
+          next = addition.state; team = addition.added[0]; changed = true;
+        }
+      }
+    } else if (profile.type === 'person') {
+      if (profile.teamId && !next.teams.some(item => item.id === profile.teamId)) throw problem('선택한 소속 팀 · 반이 없습니다. 다시 선택해 주세요.', 'MISSING_TEAM');
+      const person = record.personId ? next.people.find(item => item.id === record.personId) : null;
+      if (record.personId && !person) throw problem('진행자가 이 개인 참가자를 명단에서 지웠습니다. 진행자에게 복구를 요청하거나 다른 방식으로 참가해 주세요.', 'MISSING_PARTICIPANT');
+      if (!person) {
+        const addition = addRosterEntries(next, { type: 'person', names: profile.name, teamId: profile.teamId });
+        next = addition.state; record.personId = addition.added[0].id; changed = true;
+      } else if (person.name !== profile.name || person.teamId !== profile.teamId) {
+        next = updateRosterEntry(next, { type: 'person', id: person.id, name: profile.name, teamId: profile.teamId }); changed = true;
+      }
+    }
+    record.type = profile.type; record.name = profile.name || team?.name || '';
+    record.defaultTeamName = profile.type === 'team' && !profile.name;
+    record.teamId = team?.id || profile.teamId; record.lastSeenAt = this._time();
+    const previousPeerId = previous?.peerId && previous.peerId !== peerId ? previous.peerId : '';
+    if (previous?.peerId) this._peers.delete(previous.peerId);
+    // One transport connection cannot be two named participants at once.
+    const former = this._peers.get(peerId);
+    if (former && former !== previous) { former.peerId = ''; former.lastSeenAt = record.lastSeenAt; }
+    record.peerId = peerId;
+    this._members.set(token, record); this._peers.set(peerId, record);
+    return { state: next, changed, participant: this._public(record, next), previousPeerId };
+  }
+  markDisconnected(peerId) {
+    const record = this._peers.get(peerId);
+    if (!record || record.peerId !== peerId) return false;
+    this._peers.delete(peerId); record.peerId = ''; record.lastSeenAt = this._time();
+    return true;
+  }
+  touchPeer(peerId) {
+    const record = this._peers.get(peerId);
+    if (!record || record.peerId !== peerId) return false;
+    record.lastSeenAt = this._time(); return true;
+  }
+  touch(peerId) { return this.touchPeer(peerId); }
+  memberForPeer(peerId, state) {
+    const record = this._peers.get(peerId);
+    return record && record.peerId === peerId ? this._public(record, state) : null;
+  }
+  targetForPeer(peerId, state) {
+    const member = this.memberForPeer(peerId, state);
+    return member?.online && member.targetId ? { type: member.targetType, id: member.targetId, participantId: member.id, name: member.name } : null;
+  }
+  publicPresence(state) { return [...this._members.values()].map(record => this._public(record, state)); }
+  clearConnections() {
+    this._peers.clear();
+    for (const record of this._members.values()) { record.peerId = ''; record.lastSeenAt = this._time(); }
+  }
+  clear() { this._peers.clear(); this._members.clear(); }
+}
+
+return { ParticipantRegistry };
+})();
 const DrawWords = (() => {
 /** Drawing prompts for middle-school classroom play.
  * This module does not store or transmit the selected word.
@@ -3595,6 +3768,144 @@ const WORD_CATEGORIES = [
       '홍길동', '흥부', '놀부', '심청', '별주부', '도깨비', '구미호', '선녀', '나무꾼', '어린 왕자',
     ],
   },
+  {
+    id: 'plants', name: '식물·꽃',
+    words: [
+      '해바라기', '장미', '튤립', '민들레', '벚꽃', '무궁화', '코스모스', '연꽃', '나팔꽃', '국화',
+      '선인장', '소나무', '대나무', '야자나무', '은행나무', '단풍나무', '버드나무', '크리스마스트리', '새싹', '네잎클로버',
+      '도토리', '솔방울', '밤송이', '벼', '보리', '콩나물', '감자', '고구마', '당근', '버섯',
+    ],
+  },
+  {
+    id: 'nature', name: '자연·풍경',
+    words: [
+      '산', '바다', '강', '호수', '폭포', '계곡', '동굴', '절벽', '섬', '사막',
+      '오아시스', '빙산', '화산', '분화구', '용암', '숲', '초원', '늪', '갯벌', '모래사장',
+      '파도', '조개껍데기', '산호초', '고드름', '눈꽃', '동백꽃', '억새밭', '갈대밭', '다랑논', '해돋이',
+    ],
+  },
+  {
+    id: 'weather', name: '날씨·계절',
+    words: [
+      '무지개', '번개', '소나기', '태풍', '함박눈', '눈보라', '안개', '먹구름', '뭉게구름', '이슬',
+      '서리', '우박', '장마', '폭염', '한파', '황사', '산들바람', '낙엽', '봄꽃', '여름방학',
+      '가을 소풍', '겨울잠', '눈사람', '눈싸움',
+    ],
+  },
+  {
+    id: 'vehicles', name: '탈것·교통',
+    words: [
+      '자전거', '자동차', '버스', '택시', '기차', '지하철', '비행기', '헬리콥터', '배', '잠수함',
+      '소방차', '구급차', '경찰차', '굴착기', '덤프트럭', '지게차', '레미콘', '트랙터', '오토바이', '전동 킥보드',
+      '열기구', '케이블카', '모노레일', '요트', '카누', '유람선', '횡단보도', '신호등', '톨게이트', '회전교차로',
+    ],
+  },
+  {
+    id: 'sports', name: '운동·경기',
+    words: [
+      '축구공', '농구공', '야구공', '야구 배트', '야구 글러브', '축구 골대', '농구 골대', '배드민턴 라켓', '탁구대', '테니스 코트',
+      '볼링', '당구', '골프', '양궁', '펜싱', '씨름', '태권도', '유도', '권투', '역도',
+      '높이뛰기', '멀리뛰기', '허들', '계주', '스케이트보드', '스케이트', '스키', '스노보드', '금메달', '시상대',
+    ],
+  },
+  {
+    id: 'jobs', name: '직업·하는 일',
+    words: [
+      '선생님', '의사', '간호사', '소방관', '경찰관', '요리사', '제빵사', '미용사', '농부', '어부',
+      '수의사', '사육사', '우주 비행사', '조종사', '선장', '기관사', '버스 기사', '택배 기사', '환경 미화원', '목수',
+      '화가', '사진작가', '가수', '지휘자', '마술사', '운동선수', '기상 캐스터', '통역사', '과학자', '건축가',
+    ],
+  },
+  {
+    id: 'school', name: '학교생활',
+    words: [
+      '시간표', '출석부', '교과서', '시험지', '상장', '학생증', '이름표', '알림장', '실내화', '교복',
+      '책꽂이', '사물함', '급식판', '우유 급식', '분필', '칠판지우개', '빗자루', '쓰레받기', '실험복', '현미경',
+      '삼각 플라스크', '비커', '모둠 활동', '발표하기', '체육 대회', '수학여행', '졸업식', '입학식', '학급 회의', '방송부',
+    ],
+  },
+  {
+    id: 'music', name: '음악·공연',
+    words: [
+      '피아노', '기타', '바이올린', '첼로', '더블베이스', '하프', '우쿨렐레', '플루트', '클라리넷', '트럼펫',
+      '트롬본', '색소폰', '호른', '드럼', '심벌즈', '탬버린', '캐스터네츠', '트라이앵글', '리코더', '실로폰',
+      '마이크', '악보', '높은음자리표', '음표', '지휘봉', '합창단', '오케스트라', '무대', '스포트라이트', '발레',
+    ],
+  },
+  {
+    id: 'science', name: '과학·발명',
+    words: [
+      '자석', '전구', '건전지', '태양 전지', '풍력 발전기', '수력 발전소', '온도계', '저울', '돋보기', '프리즘',
+      '나침반', '지구본', '로봇', '드론', '인공 지능 스피커', '태엽', '톱니바퀴', '도르래', '지렛대', '분무기',
+      '소화기', '정수기', '공기 청정기', '진공청소기', '와이파이', '바코드', '큐알 코드', '손전등', '잠망경', '모래시계',
+    ],
+  },
+  {
+    id: 'space', name: '우주·상상',
+    words: [
+      '태양', '지구', '달', '초승달', '보름달', '토성', '목성', '혜성', '유성', '별자리',
+      '북두칠성', '은하수', '블랙홀', '일식', '월식', '우주선', '로켓', '인공위성', '우주 정거장', '외계인',
+      '비행접시', '우주복', '달 탐사차', '타임머신',
+    ],
+  },
+  {
+    id: 'tradition', name: '우리 문화·옛날 물건',
+    words: [
+      '한복', '갓', '꽃신', '복주머니', '부채', '노리개', '비녀', '짚신', '지게', '맷돌',
+      '절구', '가마솥', '장독대', '아궁이', '기와집', '초가집', '솟대', '장승', '돌하르방', '첨성대',
+      '거북선', '해시계', '측우기', '가야금', '거문고', '장구', '꽹과리', '탈춤', '사물놀이', '강강술래',
+    ],
+  },
+  {
+    id: 'emotions', name: '표정·마음',
+    words: [
+      '웃는 얼굴', '우는 얼굴', '화난 얼굴', '놀란 얼굴', '졸린 얼굴', '부끄러운 얼굴', '찡그린 얼굴', '윙크', '눈물', '한숨',
+      '기쁨', '슬픔', '설렘', '걱정', '긴장', '감동', '용기', '자신감', '우정', '감사',
+      '미안함', '칭찬', '응원', '화해',
+    ],
+  },
+  {
+    id: 'travel', name: '여행·야외 활동',
+    words: [
+      '여권', '비행기 표', '여행 가방', '지도', '텐트', '침낭', '돗자리', '보온병', '도시락', '랜턴',
+      '등산화', '구명조끼', '튜브', '물안경', '오리발', '서핑 보드', '낚싯대', '모닥불', '바비큐', '캠핑카',
+      '수상 스키', '번지 점프', '패러글라이딩', '짚라인',
+    ],
+  },
+  {
+    id: 'clothing', name: '옷·꾸미기',
+    words: [
+      '티셔츠', '청바지', '치마', '원피스', '정장', '넥타이', '리본', '잠옷', '앞치마', '레인코트',
+      '패딩', '후드티', '스웨터', '카디건', '조끼', '양복', '드레스', '장화', '샌들', '운동화',
+      '슬리퍼', '귀마개', '머리띠', '팔찌',
+    ],
+  },
+  {
+    id: 'holidays', name: '축제·기념일',
+    words: [
+      '생일 파티', '생일 초', '선물 상자', '축하 카드', '꽃다발', '종이 왕관', '폭죽', '불꽃놀이', '깃발', '퍼레이드',
+      '설날', '추석', '윷놀이', '제기차기', '널뛰기', '송편', '떡국', '보름달 소원 빌기', '어린이날', '어버이날',
+      '스승의 날', '한글날', '크리스마스', '산타클로스',
+    ],
+  },
+  {
+    id: 'situations', name: '재미있는 상황',
+    words: [
+      '우산을 쓴 고양이', '춤추는 펭귄', '안경 쓴 토끼', '하늘을 나는 돼지', '책 읽는 사자', '라면 먹는 공룡',
+      '피아노 치는 곰', '자전거 타는 원숭이', '모자를 쓴 문어', '축구하는 코끼리', '낚시하는 눈사람', '달에서 줄넘기',
+      '구름 위의 집', '바닷속 교실', '거꾸로 자라는 나무', '풍선을 탄 강아지', '거인의 신발', '작아진 선생님',
+      '날개 달린 자동차', '로봇의 생일 파티', '미끄러진 바나나', '바람에 날아간 모자', '비 맞는 허수아비', '정전된 교실',
+      '엘리베이터에 탄 기린', '눈밭에서 수박 먹기', '이불 속 독서', '양말 한 짝 찾기', '머리에 새 둥지', '지각한 우주인',
+    ],
+  },
+  {
+    id: 'shapes', name: '모양·표지',
+    words: [
+      '동그라미', '삼각형', '사각형', '별 모양', '하트', '나선', '지그재그', '체크무늬', '줄무늬', '물방울무늬',
+      '화살표', '더하기', '빼기', '곱하기', '나누기', '무한대', '재활용 표시', '비상구 표시', '주차장 표시', '정지 표지판',
+      '와이파이 표시', '배터리 표시', '음소거 표시', '위치 표시',
+    ],
+  },
 ];
 
 for (const category of WORD_CATEGORIES) {
@@ -3611,6 +3922,117 @@ function wordsError(message, code) {
   const error = new Error(message);
   error.code = code;
   return error;
+}
+
+function randomIndex(length) {
+  if (!globalThis.crypto?.getRandomValues) {
+    throw wordsError('안전한 제시어 선택을 위해 HTTPS 주소에서 최신 브라우저로 열어 주세요.', 'SECURE_RANDOM_UNAVAILABLE');
+  }
+  const range = 2 ** 32;
+  const limit = range - (range % length);
+  const random = new Uint32Array(1);
+  do { globalThis.crypto.getRandomValues(random); } while (random[0] >= limit);
+  return random[0] % length;
+}
+
+/** Normalize saved settings, including the former {category, customWords} format.
+ * Validation of user-facing limits belongs to the settings form. This reader
+ * safely ignores malformed saved words and stale category IDs.
+ */
+function normalizePromptSettings(value = {}) {
+  const input = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const known = new Set(WORD_CATEGORIES.map(category => category.id));
+  const rawCategories = Array.isArray(input.categoryIds) ? input.categoryIds
+    : input.category && input.category !== 'custom' ? [input.category] : ['all'];
+  const selected = [...new Set(rawCategories.filter(id => id === 'all' || known.has(id)))];
+  const categoryIds = !selected.length || selected.includes('all') ? ['all'] : selected;
+  const legacyMode = input.category === 'custom' ? 'custom'
+    : known.has(input.category) ? 'builtin' : 'mixed';
+  const mode = ['builtin', 'custom', 'mixed'].includes(input.mode) ? input.mode : legacyMode;
+  const customWords = [...new Set((Array.isArray(input.customWords) ? input.customWords : [])
+    .map(normalizeWord).filter(word => word && word.length <= 80))].slice(0, 500);
+  return { mode, categoryIds, customWords };
+}
+
+/**
+ * Pick a prompt on the presenter's PRIVATE device. The returned state must be
+ * saved privately alongside the current secret, never in public game state.
+ *
+ * Settings: {mode:'builtin'|'custom'|'mixed', categoryIds:['all']|[...ids], customWords:[]}.
+ * Result: {word, source:'builtin'|'custom', categoryId, state}.
+ * In mixed mode the two sources alternate, starting with a custom word. Custom
+ * words therefore cannot be buried under hundreds of built-in words. Each pool
+ * keeps and recycles its own non-repeating cycle. Editing a pool resets only
+ * that pool; changing settings starts the next mixed turn with a custom word.
+ * A custom word also found in the built-in list belongs only to the custom pool
+ * during mixed play. No immediate repeat is used when an alternative exists.
+ * random is an optional bounded-index function for reproducible tests.
+ */
+function pickSecretPrompt(settings = {}, previousState = {}, random = randomIndex) {
+  const prefs = normalizePromptSettings(settings);
+  const old = previousState && typeof previousState === 'object' && !Array.isArray(previousState) ? previousState : {};
+  const custom = prefs.customWords;
+  const customSet = new Set(custom);
+  const entries = new Map();
+  for (const category of WORD_CATEGORIES) {
+    if (!prefs.categoryIds.includes('all') && !prefs.categoryIds.includes(category.id)) continue;
+    for (const word of category.words) {
+      if (prefs.mode === 'mixed' && customSet.has(word)) continue;
+      if (!entries.has(word)) entries.set(word, category.id);
+    }
+  }
+  const builtin = [...entries.keys()];
+  if (prefs.mode === 'custom' && !custom.length) {
+    throw wordsError('내 제시어만 사용하려면 단어를 먼저 추가해 주세요.', 'EMPTY_WORD_POOL');
+  }
+  if (!builtin.length && !custom.length) {
+    throw wordsError('출제할 단어가 없습니다. 분야를 고르거나 내 제시어를 추가해 주세요.', 'EMPTY_WORD_POOL');
+  }
+  // Sorted keys preserve a cycle when the same categories or words are reordered.
+  const builtinKey = [...builtin].sort().join('\u0000');
+  const customKey = [...custom].sort().join('\u0000');
+  const builtinChanged = old.builtinKey !== builtinKey;
+  const customChanged = old.customKey !== customKey;
+  const settingsChanged = builtinChanged || customChanged || old.mode !== prefs.mode;
+  const cleanUsed = (used, pool) => {
+    const allowed = new Set(pool);
+    return [...new Set((Array.isArray(used) ? used : []).map(normalizeWord).filter(word => allowed.has(word)))];
+  };
+  const state = {
+    mode: prefs.mode,
+    builtinKey,
+    customKey,
+    builtinUsed: builtinChanged ? [] : cleanUsed(old.builtinUsed, builtin),
+    customUsed: customChanged ? [] : cleanUsed(old.customUsed, custom),
+    nextSource: settingsChanged || !['builtin', 'custom'].includes(old.nextSource) ? 'custom' : old.nextSource,
+    lastWord: normalizeWord(old.lastWord),
+  };
+  const both = prefs.mode === 'mixed' && builtin.length > 0 && custom.length > 0;
+  const source = prefs.mode === 'custom' ? 'custom'
+    : prefs.mode === 'builtin' || !custom.length ? 'builtin'
+      : !builtin.length ? 'custom' : state.nextSource;
+  const pool = source === 'custom' ? custom : builtin;
+  if (!pool.length) throw wordsError('선택한 분야에 제시어가 없습니다. 다른 분야를 선택해 주세요.', 'EMPTY_WORD_POOL');
+  const usedKey = source === 'custom' ? 'customUsed' : 'builtinUsed';
+  let used = state[usedKey];
+  let available = pool.filter(word => !used.includes(word));
+  if (!available.length) { used = []; available = pool; }
+  const different = available.filter(word => word !== state.lastWord);
+  if (different.length) available = different;
+  else if (pool.some(word => word !== state.lastWord)) {
+    // A settings change may leave a single unused word equal to the last one.
+    used = [];
+    available = pool.filter(word => word !== state.lastWord);
+  }
+  const index = random(available.length);
+  if (!Number.isInteger(index) || index < 0 || index >= available.length) {
+    throw wordsError('제시어를 선택하지 못했습니다. 다시 시도해 주세요.', 'INVALID_RANDOM_INDEX');
+  }
+  const word = available[index];
+  state[usedKey] = [...used, word];
+  state.lastWord = word;
+  state.nextSource = both ? (source === 'custom' ? 'builtin' : 'custom') : 'custom';
+  return { word, source, categoryId: source === 'custom' ? 'custom' : entries.get(word), state };
 }
 
 /**
@@ -3641,17 +4063,10 @@ function pickSecretWord(categoryId = 'all', used = [], customWords = []) {
   if (!available.length) {
     throw wordsError('이 분야의 제시어를 모두 사용했습니다. 사용 기록을 비우거나 다른 분야를 선택해 주세요.', 'WORD_POOL_EXHAUSTED');
   }
-  if (!globalThis.crypto?.getRandomValues) {
-    throw wordsError('안전한 제시어 선택을 위해 HTTPS 주소에서 최신 브라우저로 열어 주세요.', 'SECURE_RANDOM_UNAVAILABLE');
-  }
-  const range = 2 ** 32;
-  const limit = range - (range % available.length);
-  const random = new Uint32Array(1);
-  do { globalThis.crypto.getRandomValues(random); } while (random[0] >= limit);
-  return available[random[0] % available.length];
+  return available[randomIndex(available.length)];
 }
 
-return { WORD_CATEGORIES, pickSecretWord };
+return { WORD_CATEGORIES, pickSecretWord, normalizePromptSettings, pickSecretPrompt };
 })();
 const DrawCanvas = (() => {
 const MAX_STROKES = 2500;
@@ -4881,7 +5296,9 @@ const CONNECT_MS = 45000;
 const HELLO_MS = 15000;
 const CONTROL_KINDS = new Set(['hello', 'pairing', 'approved', 'denied', 'busy', 'expired', 'bye', 'transport_chunk']);
 const RESUME_TOKEN = /^[a-f\d]{64}$/;
-const AUDIENCE_REQUESTS = new Set(['sync', 'drawing-signal']);
+// Audience transport also carries named registration and answer requests. The
+// host application accepts an answer only for a registered, scoreable identity.
+const AUDIENCE_REQUESTS = new Set(['sync', 'drawing-signal', 'participate', 'guess', 'presence']);
 const resumeMemory = new Map();
 
 function resumeStorageKey(board, role, team) { return `gureo-classroom.resume.v1:${board}:${role}:${team || ''}`; }
@@ -5501,6 +5918,8 @@ const { renderGameResults } = DrawResults;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 const RETRY_MS = 6000;
 const COOLDOWN_MS = 2000;
+const ENTRY_TOKEN = /^[a-f\d]{64}$/;
+const ENTRY_TYPES = ['team', 'person', 'spectator'];
 
 function requestId() {
   if (globalThis.crypto?.randomUUID) return `guess-${crypto.randomUUID()}`;
@@ -5510,15 +5929,50 @@ function requestId() {
 
 function validRevision(value) { return Number.isSafeInteger(value) && value >= 0; }
 
-/** A public, read-only board with optional team answers selected directly from a shared room.
+function normalizeEntryProfile(raw) {
+  if (!raw || typeof raw !== 'object' || !ENTRY_TYPES.includes(raw.type)) throw new Error('참가 방식을 골라 주세요.');
+  const name = typeof raw.name === 'string' ? raw.name.normalize('NFC').replace(/\s+/gu, ' ').trim() : '';
+  const teamName = typeof raw.teamName === 'string' ? raw.teamName.normalize('NFC').replace(/\s+/gu, ' ').trim() : '';
+  const teamId = typeof raw.teamId === 'string' ? raw.teamId.trim() : '';
+  if (name.length > 80 || /[,\u0000-\u001f\u007f]/u.test(raw.name || '')) throw new Error('이름은 쉼표나 줄바꿈 없이 80자 이내로 입력해 주세요.');
+  if (teamName.length > 80 || /[,\u0000-\u001f\u007f]/u.test(raw.teamName || '')) throw new Error('새 반 · 팀 이름은 쉼표나 줄바꿈 없이 80자 이내로 입력해 주세요.');
+  if (teamId && !/^[-\w.:]{1,180}$/.test(teamId)) throw new Error('반 · 팀을 다시 선택해 주세요.');
+  if (raw.type !== 'team' && !name) throw new Error(raw.type === 'person' ? '참가할 이름을 입력해 주세요.' : '참관하는 반이나 이름을 입력해 주세요.');
+  if (raw.type === 'team' && !teamId && !teamName) throw new Error('반 · 팀을 고르거나 새 반 · 팀 이름을 입력해 주세요.');
+  return { type: raw.type, name, teamId: raw.type === 'spectator' ? '' : teamId, teamName: raw.type === 'team' && !teamId ? teamName : '' };
+}
+
+function readEntry(boardId) {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(`gureo-participant.v1:${boardId}`) || 'null');
+    if (!value || !ENTRY_TOKEN.test(value.token || '')) return null;
+    return { token: value.token, profile: normalizeEntryProfile(value.profile), replaced: value.replaced === true };
+  } catch { return null; }
+}
+
+function saveEntry(boardId, token, profile, replaced = false) {
+  try { sessionStorage.setItem(`gureo-participant.v1:${boardId}`, JSON.stringify({ token, profile, replaced })); return true; }
+  catch { return false; }
+}
+
+function clearEntry(boardId) {
+  try { sessionStorage.removeItem(`gureo-participant.v1:${boardId}`); } catch {}
+}
+
+function newEntryToken() {
+  if (!globalThis.crypto?.getRandomValues) throw new Error('HTTPS 주소에서 최신 브라우저로 다시 열어 주세요.');
+  return [...crypto.getRandomValues(new Uint8Array(32))].map(value => value.toString(16).padStart(2, '0')).join('');
+}
+
+/** A public drawing board with named team, individual and spectator participation.
  * No private prompt, word list or controller state is imported here.
  */
 function initAudience({ boardId, role = 'spectator', teamId = '', join = false } = {}) {
   if(join&&history.state?.gureoAudienceRoom===boardId&&history.state?.gureoAudienceTeam){teamId=history.state.gureoAudienceTeam;role='team';}
-  let isTeam = role === 'team';
-  role = isTeam ? 'team' : 'spectator';
   boardId = typeof boardId === 'string' ? boardId.trim().toLowerCase() : '';
   teamId = typeof teamId === 'string' ? teamId.trim() : '';
+  const savedEntry = readEntry(boardId);
+  const defaultEntryType = join || role === 'team' ? 'team' : 'spectator';
   const app = document.querySelector('.draw-app');
   if (!app) throw new Error('그림퀴즈 화면을 찾을 수 없습니다.');
   document.querySelector('#audience-view')?.remove();
@@ -5529,16 +5983,30 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
 
   const main = document.createElement('main');
   main.id = 'audience-view';
-  main.setAttribute('aria-label', isTeam ? '우리 반 그림퀴즈 참가' : '그림퀴즈 관전');
+  main.setAttribute('aria-label', '그림퀴즈 참가');
   main.innerHTML = `
     <style>
       #audience-view .audience-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin:0 0 18px}
       #audience-view .audience-heading h1{margin:0;font-size:clamp(24px,3vw,34px);letter-spacing:-.04em}
       #audience-view .audience-heading p{margin:5px 0 0;color:#647b99;font-size:15px}
-      #audience-view .audience-join{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin-bottom:16px}
-      #audience-view .audience-join label{font-weight:750;font-size:16px}
-      #audience-view .audience-join select{width:auto;min-width:180px;max-width:100%;font-size:16px}
-      #audience-view .audience-join p{margin:0;flex:1;min-width:200px}
+      #audience-view .audience-join{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:16px}
+      #audience-view .audience-entry-head h2{margin:0 0 5px;font-size:21px}
+      #audience-view .audience-entry-grid{display:grid;grid-template-columns:minmax(120px,.7fr) minmax(170px,1fr) minmax(180px,1.3fr);gap:14px;margin:16px 0}
+      #audience-view .audience-entry-field{min-width:0}
+      #audience-view .audience-entry-field label{display:block;margin:0 0 7px;font-weight:750;font-size:15px}
+      #audience-view .audience-entry-field .input{width:100%;font-size:16px}
+      #audience-view .audience-entry-actions,#audience-view .audience-member-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+      #audience-view .audience-entry-actions .btn{min-width:120px}
+      #audience-view .audience-member-name{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+      #audience-view .audience-member-name strong{font-size:20px;overflow-wrap:anywhere}
+      #audience-view .audience-member-type{padding:4px 9px;border-radius:8px;background:#e9f0ff;color:#3156ae;font-size:13px;font-weight:750}
+      #audience-view .audience-replaced-panel{padding:2px 0}
+      #audience-view .audience-replaced-panel strong{font-size:18px}
+      #audience-view .audience-replaced-panel .btn{margin-top:12px}
+      #audience-view .audience-join-note{margin:10px 0 0}
+      #audience-view .audience-join-note:empty{display:none}
+      #audience-view .audience-join-note.is-error{color:#9d4055}
+      #audience-view .audience-entry-help{margin-top:7px;font-size:12px}
       #audience-view .audience-controls{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
       #audience-view .audience-waiting{max-width:none;min-height:0;margin:0 0 18px;padding:20px;text-align:left;align-items:stretch}
       #audience-view .audience-waiting h2{font-size:19px;margin-bottom:7px}
@@ -5563,13 +6031,27 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
       #audience-view .score-value{margin-left:auto;white-space:nowrap}
       #audience-view .score-value small{font-size:13px;margin-left:4px;color:#6c819e}
       #audience-view .audience-subname{display:block;color:#6b819e;font-size:12px;font-weight:500;margin-top:3px}
-      @media(max-width:560px){#audience-view .audience-answer-line{flex-wrap:wrap}#audience-view .audience-answer-line .btn{width:100%}#audience-view .audience-answer-card{padding:16px}#audience-view .canvas-empty strong{font-size:16px}#audience-view .canvas-empty p{font-size:12px}}
+      @media(max-width:720px){#audience-view .audience-entry-grid{grid-template-columns:1fr 1fr}#audience-view .audience-entry-name-field{grid-column:1/-1}}
+      @media(max-width:560px){#audience-view .audience-answer-line{flex-wrap:wrap}#audience-view .audience-answer-line .btn{width:100%}#audience-view .audience-answer-card{padding:16px}#audience-view .audience-join{padding:16px}#audience-view .canvas-empty strong{font-size:16px}#audience-view .canvas-empty p{font-size:12px}}
     </style>
     <section class="audience-heading">
-      <div><h1 id="audience-title">${isTeam ? '우리 반도 함께 맞혀요' : '함께 보는 그림퀴즈'}</h1><p id="audience-subtitle">${isTeam ? '정답을 먼저 맞힌 반에 점수가 자동으로 더해져요.' : '출제 교실의 그림과 점수판을 실시간으로 살펴봐요.'}</p></div>
+      <div><h1 id="audience-title">함께하는 그림퀴즈</h1><p id="audience-subtitle">그림은 바로 볼 수 있어요. 반이나 이름을 알려 주고 함께 참여해요.</p></div>
       <div class="audience-controls"><span id="audience-connection" class="connection-badge offline" role="status">연결 준비</span><button class="btn secondary" data-audience-action="reconnect">다시 연결</button></div>
     </section>
-    <section class="audience-join" aria-label="참가할 반 선택"><label for="audience-join-team">우리 반</label><select class="input" id="audience-join-team" disabled><option value="">그림을 보며 기다려 주세요</option></select><p class="audience-note" id="audience-join-note">현재 그림이 바로 표시됩니다. 우리 반을 고르면 곧바로 답안을 보낼 수 있어요.</p></section>
+    <section class="audience-join" aria-label="참가 정보">
+      <div id="audience-replaced-panel" class="audience-replaced-panel" hidden><strong>다른 화면에서 참가가 이어졌어요</strong><p class="audience-note">이 화면에서는 그림과 점수를 계속 볼 수 있어요. 다른 사람이 사용할 때만 아래 버튼을 눌러 주세요. 기존 개인 점수는 참가를 이어 간 화면에 남습니다.</p><button class="btn secondary" data-audience-action="new-participant">새 참가자로 참여</button></div>
+      <div id="audience-member-bar" class="audience-member-bar" hidden><div><div class="audience-member-name"><span id="audience-member-type" class="audience-member-type"></span><strong id="audience-member-name"></strong></div><p id="audience-member-detail" class="audience-note"></p></div><button class="btn secondary" data-audience-action="edit-entry">참가 정보 바꾸기</button></div>
+      <form id="audience-entry-form">
+        <div class="audience-entry-head"><h2>누가 참여하나요?</h2><p class="audience-note">참가 이름과 연결 상태가 진행자에게 표시돼요. 로그인은 필요 없어요.</p></div>
+        <div class="audience-entry-grid">
+          <div class="audience-entry-field"><label for="audience-join-kind">참가 방식</label><select class="input" id="audience-join-kind"><option value="team">반 · 팀</option><option value="person">개인</option><option value="spectator">참관</option></select></div>
+          <div class="audience-entry-field" id="audience-join-team-field"><label id="audience-join-team-label" for="audience-join-team">우리 반 · 팀</label><select class="input" id="audience-join-team" disabled><option value="">명단을 불러오는 중…</option></select><div id="audience-new-team-field" hidden><label for="audience-new-team" style="margin-top:10px">새 반 · 팀 이름</label><input class="input" id="audience-new-team" maxlength="80" autocomplete="off" placeholder="예: 1학년 3반"></div></div>
+          <div class="audience-entry-field audience-entry-name-field"><label id="audience-join-name-label" for="audience-join-name">대표자 이름 (선택)</label><input class="input" id="audience-join-name" maxlength="80" autocomplete="off" placeholder="예: 1반 3번 민수"><p id="audience-name-help" class="audience-note audience-entry-help">이름을 적으면 어느 기기인지 더 쉽게 알 수 있어요.</p></div>
+        </div>
+        <div class="audience-entry-actions"><p id="audience-entry-help" class="audience-note">반 · 팀을 선택한 뒤 참가하기를 눌러 주세요.</p><div><button class="btn secondary" type="button" data-audience-action="cancel-entry" hidden>취소</button> <button class="btn primary" id="audience-join-submit" type="submit" disabled>참가하기</button></div></div>
+      </form>
+      <p class="audience-note audience-join-note" id="audience-join-note" role="status" aria-live="polite"></p>
+    </section>
     <section id="audience-waiting" class="waiting-card audience-waiting" aria-live="polite"><h2 id="audience-waiting-title">출제 교실에 연결하고 있어요</h2><p id="audience-waiting-message">잠시만 기다려 주세요.</p><div id="audience-pair-code" class="pair-code" hidden></div></section>
     <section id="audience-results" class="game-results-panel" hidden></section>
     <section class="round-strip" aria-label="현재 라운드">
@@ -5581,9 +6063,9 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
         <section class="board-card" aria-label="출제 교실의 그림">
           <div class="board-toolbar"><strong>출제 교실의 그림</strong><span id="audience-drawing-status" class="audience-note">그림을 받으면 여기에 표시됩니다.</span></div>
           <div class="draw-stage audience-stage"><canvas id="audience-canvas" class="drawing-canvas audience-canvas" aria-label="보기 전용 그림판"></canvas><div id="audience-canvas-empty" class="canvas-empty"><strong>어떤 그림이 나타날까요?</strong><p>출제 교실에서 그리는 그림이 여기에 보여요.</p></div><div id="audience-winner" class="winner-banner hidden" role="status" aria-live="polite"></div></div>
-          <div class="board-bottom"><p id="audience-view-note" class="audience-note">${isTeam ? '그림을 보고 우리 반의 답을 모아 보내 주세요.' : '관전 화면에서는 그림이나 점수를 바꿀 수 없습니다.'}</p></div>
+          <div class="board-bottom"><p id="audience-view-note" class="audience-note">참가 정보를 입력하는 동안에도 그림은 실시간으로 보여요.</p></div>
         </section>
-        <section class="audience-answer-card" id="audience-answer-card" ${isTeam?'':'hidden'} aria-label="우리 반 답안 제출"><h2 id="audience-team-name">우리 반 답안</h2><p class="audience-note" id="audience-team-score">현재 그림과 점수를 불러오고 있습니다.</p><form id="audience-guess-form"><label class="field-label" for="audience-answer">우리 반의 답</label><div class="audience-answer-line"><input id="audience-answer" class="input" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="정답이라고 생각하는 내용을 입력하세요" aria-describedby="audience-answer-help" disabled><button id="audience-submit" class="btn primary" type="submit" disabled>답안 보내기</button></div></form><div class="audience-answer-footer"><button id="audience-buzz" class="btn secondary" data-audience-action="buzz" disabled>정답 도전!</button><p class="audience-note" id="audience-answer-help">말로 답하거나 다른 표현의 인정이 필요하면 정답 도전을 눌러 주세요.</p></div><p id="audience-answer-status" class="audience-answer-status" role="status" aria-live="polite">문제가 시작되면 답안을 보낼 수 있어요.</p><p class="help-text">100점에서 시작해 10초마다 10점씩 줄고, 최소 10점입니다. 일시 정지 중에는 시간이 흐르지 않습니다. 제시어와 일치하는 첫 답안을 출제 교실에 도착한 순서로 판정하며, 점수도 답안이 도착했을 때를 기준으로 계산합니다. 띄어쓰기·문장부호·영문 대소문자는 구분하지 않습니다. 정답 확정이나 게임 종료 뒤에는 점수가 더해지지 않습니다. 답안 내용은 다른 반에 공개하지 않습니다.</p></section>
+        <section class="audience-answer-card" id="audience-answer-card" hidden aria-label="답안 제출"><h2 id="audience-team-name">내 답안</h2><p class="audience-note" id="audience-team-score">현재 그림과 점수를 불러오고 있습니다.</p><form id="audience-guess-form"><label class="field-label" id="audience-answer-label" for="audience-answer">내 답</label><div class="audience-answer-line"><input id="audience-answer" class="input" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="정답이라고 생각하는 내용을 입력하세요" aria-describedby="audience-answer-help" disabled><button id="audience-submit" class="btn primary" type="submit" disabled>답안 보내기</button></div></form><div class="audience-answer-footer"><button id="audience-buzz" class="btn secondary" data-audience-action="buzz" disabled>정답 도전!</button><p class="audience-note" id="audience-answer-help">말로 답하거나 다른 표현의 인정이 필요하면 정답 도전을 눌러 주세요.</p></div><p id="audience-answer-status" class="audience-answer-status" role="status" aria-live="polite">문제가 시작되면 답안을 보낼 수 있어요.</p><p class="help-text">100점에서 시작해 10초마다 10점씩 줄고, 최소 10점입니다. 일시 정지 중에는 시간이 흐르지 않습니다. 제시어와 일치하는 첫 답안을 출제 교실에 도착한 순서로 판정하며, 점수도 답안이 도착했을 때를 기준으로 계산합니다. 띄어쓰기·문장부호·영문 대소문자는 구분하지 않습니다. 정답 확정이나 게임 종료 뒤에는 점수가 더해지지 않습니다. 답안 내용은 다른 참가자에게 공개하지 않습니다.</p></section>
       </div>
       <aside class="scoreboard" aria-label="누적 점수판"><div class="panel-head"><div><h2>함께 쌓는 점수</h2><p>이번 게임의 누적 점수</p></div></div><div class="segment-control" role="group" aria-label="순위 보기"><button class="segment active" data-audience-action="scores" data-type="team" aria-pressed="true">팀 · 반</button><button class="segment" data-audience-action="scores" data-type="person" aria-pressed="false">개인</button></div><div id="audience-scores" class="score-list"><p class="audience-note">점수판을 기다리고 있어요.</p></div></aside>
     </div>`;
@@ -5599,7 +6081,12 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
   const retiredDrawingScopes = new Set();
   let clock = { remainingMs: 0, running: false, durationMs: 0, scoringElapsedMs: 0, scoringRunning: false, scoringStarted: false, speedScoring: true, points: 100, receivedAt: performance.now() };
   let pending = null, retryTimer = 0, lastSentAt = -Infinity, lastSyncAt = -Infinity;
-  let answerNotice = '', answerNoticeError = false, lastAnswerPhase = '', joinNotice = '';
+  let answerNotice = '', answerNoticeError = false, lastAnswerPhase = '', joinNotice = '', joinNoticeError = false;
+  let participant = null, membershipConfirmed = false, participationReplaced = savedEntry?.replaced === true, entryEditing = !savedEntry?.replaced;
+  let entryToken = savedEntry?.token || '', entryProfile = savedEntry?.profile || null;
+  let entryTeamChoice = entryProfile ? entryProfile.teamId || (entryProfile.teamName ? '__new__' : '') : teamId;
+  let joining = null, joinRetryTimer = 0, lastPresenceAt = -Infinity;
+  let lastResult = null, lastResultId = '', lastResultDeadline = 0, lastResultRendered = '';
   const draw = new DrawingBoard($('#audience-canvas'), { onChange: updateCanvasEmpty });
   draw.setReadOnly(true);
 
@@ -5610,27 +6097,171 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     const now=performance.now();if(now-lastSyncAt<1000)return false;
     lastSyncAt=now;return link.send({kind:'sync'});
   }
-  function ownTeam() { return currentState?.teams.find(team => team.id === teamId); }
-  function renderJoinChoices(){
-    const select=$('#audience-join-team');
-    if(!currentState){select.disabled=true;return;}
-    const key=JSON.stringify(currentState.teams.map(team=>[team.id,team.name]));
-    if(key!==teamOptionsKey){select.innerHTML='<option value="">참관하며 보기</option>'+currentState.teams.map(team=>`<option value="${esc(team.id)}">${esc(team.name)}</option>`).join('');teamOptionsKey=key;}
-    select.disabled=false;select.value=isTeam&&ownTeam()?teamId:'';
-    $('#audience-join-note').textContent=joinNotice||(isTeam&&ownTeam()?`${ownTeam().name}으로 참가 중입니다. 아래에서 답안을 보내 주세요.`:'우리 반을 선택하면 별도 승인 없이 바로 참가합니다.');
-    main.setAttribute('aria-label',isTeam?'우리 반 그림퀴즈 참가':'그림퀴즈 관전');
-    $('#audience-title').textContent=isTeam?'우리 반도 함께 맞혀요':'함께 보는 그림퀴즈';
-    $('#audience-subtitle').textContent=isTeam?'정답을 먼저 맞힌 반에 점수가 자동으로 더해져요.':'그림과 점수를 바로 보고, 우리 반을 골라 함께 맞혀요.';
-    $('#audience-answer-card').hidden=!isTeam||Boolean(currentState.endedAt);
+  function isPlayer() { return participant?.type === 'team' || participant?.type === 'person'; }
+  function ownTeam() { return currentState?.teams.find(team => team.id === participant?.teamId); }
+  function ownTarget() {
+    if (participant?.type === 'team') return ownTeam();
+    if (participant?.type === 'person') return currentState?.people.find(person => person.id === participant.personId);
+    return null;
   }
-  function chooseTeam(id,notice=''){
-    if(destroyed)return;
-    if(id&&currentState&&!currentState.teams.some(team=>team.id===id))return;
-    clearPending();teamId=id;isTeam=Boolean(id);role=isTeam?'team':'spectator';
-    history.replaceState({...history.state,gureoAudienceRoom:boardId,gureoAudienceTeam:teamId},'',location.href);
-    $('#audience-answer').value='';lastAnswerPhase='';lastSentAt=-Infinity;
-    joinNotice=notice;if(notice)setAnswerNotice(notice,true);
-    renderJoinChoices();connect();
+  function setJoinNotice(message = '', error = false) {
+    joinNotice = message; joinNoticeError = error;
+    renderEntryStatus();
+  }
+  function renderEntryStatus() {
+    const busy = Boolean(joining && !joining.paused);
+    $('#audience-replaced-panel').hidden = !participationReplaced;
+    $('#audience-entry-form').hidden = participationReplaced || !entryEditing;
+    $('#audience-member-bar').hidden = participationReplaced || entryEditing || !participant;
+    $('#audience-join-submit').disabled = participationReplaced || !online() || !currentState || busy;
+    $('#audience-join-submit').textContent = busy ? '참가 확인 중…' : joining?.paused ? '참가 다시 확인' : participant ? '참가 정보 저장' : '참가하기';
+    $('#audience-join-kind').disabled = busy;
+    $('#audience-join-team').disabled = busy || !currentState;
+    $('#audience-join-name').disabled = busy;
+    $('#audience-new-team').disabled = busy;
+    $('[data-audience-action="cancel-entry"]').hidden = !participant || !membershipConfirmed;
+    $('[data-audience-action="cancel-entry"]').disabled = busy;
+    let notice = joinNotice;
+    if (!notice && participationReplaced) notice = '이 화면은 참관 화면으로 유지됩니다.';
+    else if (!notice && !online()) notice = '그림을 연결하는 중이에요. 참가 정보를 미리 입력해도 좋아요.';
+    else if (!notice && participant && !membershipConfirmed) notice = '같은 이름으로 참가 정보를 다시 확인하고 있어요.';
+    else if (!notice && participant && isPlayer() && !ownTarget()) notice = '내 점수 항목을 찾을 수 없어요. 참가 정보를 다시 선택하거나 진행자에게 명단 복구를 요청해 주세요.';
+    $('#audience-join-note').textContent = notice;
+    $('#audience-join-note').classList.toggle('is-error', joinNoticeError || Boolean(participant && membershipConfirmed && isPlayer() && !ownTarget()));
+    if (participant) {
+      const labels = { team: '반 · 팀 참가', person: '개인 참가', spectator: '참관 중' };
+      $('#audience-member-type').textContent = labels[participant.type];
+      const team = ownTeam();
+      $('#audience-member-name').textContent = participant.type === 'team' ? team?.name || participant.teamName || participant.name : ownTarget()?.name || participant.name;
+      const detail = participant.type === 'team' ? participant.name && participant.name !== (team?.name || participant.teamName) ? `대표자 ${participant.name}` : '이 반 · 팀의 이름으로 답안을 보내요.' : participant.type === 'person' ? team ? `소속 ${team.name} · 내 이름으로 점수를 받아요.` : '내 이름으로 점수를 받아요.' : '그림과 점수를 함께 보고 있어요.';
+      $('#audience-member-detail').textContent = `${detail}${membershipConfirmed ? '' : ' · 연결 확인 중'}`;
+    }
+    main.setAttribute('aria-label', participant?.type === 'person' ? '개인 그림퀴즈 참가' : participant?.type === 'team' ? '우리 반 그림퀴즈 참가' : '그림퀴즈 참관');
+    $('#audience-title').textContent = participant?.type === 'person' ? '내 이름으로 함께 맞혀요' : participant?.type === 'team' ? '우리 반도 함께 맞혀요' : participant || participationReplaced ? '함께 보는 그림퀴즈' : '함께하는 그림퀴즈';
+    $('#audience-subtitle').textContent = isPlayer() ? '먼저 맞히면 내 이름이나 우리 반에 점수가 더해져요.' : participant || participationReplaced ? '출제 교실의 그림과 점수판을 실시간으로 살펴봐요.' : '그림은 바로 볼 수 있어요. 반이나 이름을 알려 주고 함께 참여해요.';
+    $('#audience-answer-card').hidden = !isPlayer() || Boolean(currentState?.endedAt);
+  }
+  function renderJoinChoices(){
+    const select = $('#audience-join-team'), type = $('#audience-join-kind').value;
+    const key = JSON.stringify([type, currentState?.teams.map(team => [team.id, team.name]) || []]);
+    if (key !== teamOptionsKey) {
+      select.innerHTML = `<option value="">${type === 'person' ? '소속 없음' : '반 · 팀을 선택하세요'}</option>` + (currentState?.teams || []).map(team => `<option value="${esc(team.id)}">${esc(team.name)}</option>`).join('') + (type === 'team' ? '<option value="__new__">+ 새 반 · 팀 만들기</option>' : '');
+      select.value = entryTeamChoice;
+      teamOptionsKey = key;
+    }
+    select.disabled = !currentState;
+    $('#audience-join-team-field').hidden = type === 'spectator';
+    $('#audience-new-team-field').hidden = type !== 'team' || select.value !== '__new__';
+    $('#audience-join-team-label').textContent = type === 'person' ? '소속 반 · 팀 (선택)' : '우리 반 · 팀';
+    $('#audience-join-name-label').textContent = type === 'team' ? '대표자 이름 (선택)' : type === 'person' ? '참가할 이름' : '참관하는 반이나 이름';
+    $('#audience-join-name').required = type !== 'team';
+    $('#audience-join-name').placeholder = type === 'spectator' ? '예: 1학년 5반 참관' : '예: 1반 3번 민수';
+    $('#audience-name-help').textContent = type === 'team' ? '이름을 적으면 어느 기기인지 더 쉽게 알 수 있어요.' : type === 'person' ? '반·번호를 함께 적으면 동명이인도 구별하기 쉬워요.' : '진행자가 어느 반이나 누구인지 알 수 있게 적어 주세요.';
+    $('#audience-entry-help').textContent = type === 'team' ? '반 · 팀을 고르거나 새로 만든 뒤 참가해요.' : type === 'person' ? '참가하면 개인 점수판에 내 이름이 자동으로 추가돼요.' : '참관으로 들어오면 그림과 점수를 볼 수 있어요.';
+    renderEntryStatus();
+  }
+  function populateEntryForm(profile = entryProfile) {
+    $('#audience-join-kind').value = profile?.type || defaultEntryType;
+    $('#audience-join-name').value = profile?.name || '';
+    $('#audience-new-team').value = profile?.teamName || '';
+    entryTeamChoice = profile ? profile.teamId || (profile.teamName ? '__new__' : '') : teamId;
+    teamOptionsKey = '';
+    renderJoinChoices();
+  }
+  function pauseRegistration() {
+    clearTimeout(joinRetryTimer); joinRetryTimer = 0;
+    if (joining) joining.paused = true;
+    membershipConfirmed = false;
+  }
+  function sendRegistration() {
+    if (!joining || !online() || destroyed) return;
+    clearTimeout(joinRetryTimer); joinRetryTimer = 0;
+    if (joining.attempts >= 3) {
+      joining.paused = true; entryEditing = true;
+      setJoinNotice('참가 확인이 늦어지고 있어요. 그림은 계속 볼 수 있습니다. 참가 다시 확인을 눌러 주세요.', true);
+      return;
+    }
+    joining.attempts++; joining.paused = false;
+    if (!link.send(joining.message)) {
+      joining.paused = true;
+      setJoinNotice('참가 정보를 보내지 못했어요. 연결되면 같은 이름으로 다시 확인합니다.', true);
+      return;
+    }
+    const id = joining.message.requestId;
+    joinRetryTimer = setTimeout(() => {
+      if (!joining || joining.message.requestId !== id) return;
+      if (!online()) { pauseRegistration(); renderEntryStatus(); return; }
+      sendRegistration();
+    }, RETRY_MS);
+    renderEntryStatus();
+  }
+  function beginRegistration(profile, reconnecting = false) {
+    if (destroyed || participationReplaced) return;
+    try {
+      const safe = normalizeEntryProfile(profile);
+      if (!entryToken) entryToken = newEntryToken();
+      // The same private token is retained across retries, reloads and role edits.
+      // Host-assigned score IDs are never claimed by matching a typed name.
+      const sameRequest = joining && JSON.stringify(joining.message.profile) === JSON.stringify(safe);
+      entryProfile = safe;
+      if (!sameRequest) joining = { message: { kind: 'participate', requestId: requestId().replace(/^guess-/, 'join-'), token: entryToken, profile: safe }, attempts: 0, paused: true };
+      else if (reconnecting || joining.paused) joining.attempts = 0;
+      membershipConfirmed = false;
+      const saved = saveEntry(boardId, entryToken, safe);
+      if (!reconnecting) { clearPending(); $('#audience-answer').value = ''; lastAnswerPhase = ''; }
+      joinNotice = saved ? '참가 정보를 확인하고 있어요.' : '참가 정보를 확인하고 있어요. 이 브라우저에서는 새로고침 후 이름을 다시 입력해야 할 수 있어요.';
+      joinNoticeError = false;
+      sendRegistration(); renderEntryStatus(); updateControls();
+    } catch (error) { setJoinNotice(error.message || '참가 정보를 다시 확인해 주세요.', true); }
+  }
+  function submitEntry() {
+    if (participationReplaced || !online() || !currentState || (joining && !joining.paused)) return;
+    const type = $('#audience-join-kind').value;
+    const selected = $('#audience-join-team').value;
+    beginRegistration({ type, name: $('#audience-join-name').value, teamId: type !== 'spectator' && selected !== '__new__' ? selected : '', teamName: type === 'team' && selected === '__new__' ? $('#audience-new-team').value : '' });
+  }
+  function receiveParticipantAck(message) {
+    if (participationReplaced || !joining || message.requestId !== joining.message.requestId) return;
+    clearTimeout(joinRetryTimer); joinRetryTimer = 0;
+    if (message.ok !== true) {
+      joining = null; membershipConfirmed = false; entryEditing = true;
+      setJoinNotice(typeof message.message === 'string' ? message.message.slice(0, 250) : '참가하지 못했어요. 입력한 정보를 확인해 주세요.', true);
+      updateControls(); return;
+    }
+    const member = message.participant;
+    if (!member || !ENTRY_TYPES.includes(member.type) || typeof member.id !== 'string' || !member.id || member.id.length > 180 || typeof member.name !== 'string' || member.name.length > 120 || (member.type === 'team' && (typeof member.teamId !== 'string' || !member.teamId)) || (member.type === 'person' && (typeof member.personId !== 'string' || !member.personId))) throw new Error('참가 확인 정보를 읽지 못했습니다.');
+    const accepted = { id: member.id, type: member.type, name: member.name, teamId: typeof member.teamId === 'string' ? member.teamId : '', teamName: typeof member.teamName === 'string' ? member.teamName.slice(0, 120) : '', personId: typeof member.personId === 'string' ? member.personId : '' };
+    const profile = normalizeEntryProfile({ type: accepted.type, name: accepted.type === 'team' || accepted.name.length > 80 ? joining.message.profile.name : accepted.name, teamId: accepted.teamId });
+    participant = accepted; entryProfile = profile;
+    joining = null; membershipConfirmed = true; entryEditing = false; joinNotice = ''; joinNoticeError = false;
+    saveEntry(boardId, entryToken, entryProfile);
+    scoreType = participant.type === 'person' ? 'person' : 'team';
+    populateEntryForm();
+    sendPresence(true);
+    resumeAnswerPending();
+    if (currentState) renderState(); else renderEntryStatus();
+  }
+  function sendPresence(force = false) {
+    if (!membershipConfirmed || !participant || !online()) return;
+    const now = performance.now();
+    if (!force && now - lastPresenceAt < 10000) return;
+    if (link.send({ kind: 'presence' })) lastPresenceAt = now;
+  }
+  function receiveParticipationReplaced() {
+    clearTimeout(joinRetryTimer); joinRetryTimer = 0; joining = null;
+    participationReplaced = true; membershipConfirmed = false; participant = null; entryEditing = false;
+    saveEntry(boardId, entryToken, entryProfile, true);
+    clearPending(); $('#audience-answer').value = '';
+    joinNotice = ''; joinNoticeError = false;
+    renderEntryStatus(); renderScores(); updateControls();
+  }
+  function startNewParticipant() {
+    if (!participationReplaced) return;
+    const draft = entryProfile ? { ...entryProfile, name: '' } : null;
+    clearEntry(boardId);
+    participationReplaced = false; entryToken = ''; entryProfile = null; participant = null; membershipConfirmed = false; entryEditing = true;
+    joinNotice = '새 참가자로 등록합니다. 이름을 입력해 주세요. 기존 개인 점수는 이어지지 않습니다.'; joinNoticeError = false;
+    populateEntryForm(draft); $('#audience-join-name').focus();
   }
   function startFastDrawing(){
     fast?.destroy();drawingMode='relay';drawingLatency=null;
@@ -5668,16 +6299,18 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     return '';
   }
   function answersOpen() {
-    return isTeam && online() && currentState && stateRevision >= 0 && hasSnapshot && drawingMatchesState() && ownTeam() && !needsSnapshot && !answerPhase();
+    return membershipConfirmed && isPlayer() && online() && currentState && stateRevision >= 0 && hasSnapshot && drawingMatchesState() && ownTarget() && !needsSnapshot && !answerPhase();
   }
   function updateControls() {
-    if (!isTeam) {$('#audience-answer-card').hidden=true;return;}
+    if (!isPlayer()) {$('#audience-answer-card').hidden=true;return;}
     const locked = !answersOpen() || Boolean(pending);
     const cooling = performance.now() - lastSentAt < COOLDOWN_MS;
     $('#audience-answer').disabled = locked;
     $('#audience-submit').disabled = locked || cooling || !$('#audience-answer').value.trim();
     $('#audience-buzz').disabled = locked || cooling;
     $('#audience-submit').textContent = pending ? '확인 중…' : '답안 보내기';
+    if (participant && !membershipConfirmed) { setAnswerNotice('같은 이름으로 참가 정보를 확인하고 있어요. 확인되면 답안을 보낼 수 있습니다.'); return; }
+    if (!ownTarget()) { setAnswerNotice('내 점수 항목이 현재 명단에 없어요. 참가 정보를 확인하거나 진행자에게 복구를 요청해 주세요.', true); return; }
     const phase = answerPhase();
     if (phase !== lastAnswerPhase) {
       const messages = { ended: '게임이 종료되었습니다. 최종 순위를 확인해 주세요.', winner: '첫 정답자가 확정되었어요. 다음 문제를 기다려 주세요.', waiting: '출제자가 그림을 그리거나 시작을 누르면 답안을 보낼 수 있어요.', paused: '잠시 쉬는 중이에요. 진행자가 재개하면 답안을 보낼 수 있습니다.' };
@@ -5696,11 +6329,12 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     $('#audience-waiting-title').textContent = needsSnapshot ? '최신 그림을 다시 받아야 해요' : status === 'pending' ? '출제 교실에서 연결을 승인해 주세요' : status === 'error' || status === 'disconnected' || status === 'reconnecting' ? '출제 교실과의 연결을 확인해 주세요' : '출제 교실에 연결하고 있어요';
     $('#audience-waiting-message').textContent = needsSnapshot ? '그림의 일부를 받지 못했습니다. 최신 화면 받기를 누르면 현재 그림을 다시 받아올 수 있어요.' : statusMessage || (status === 'pending' ? '아래 번호를 출제 교실에 알려 주고 같은 번호인지 확인해 주세요.' : '각 교실에서 이 HTTPS 사이트를 열고 인터넷 연결을 확인해 주세요.');
     $('[data-audience-action="reconnect"]').textContent = connected ? '최신 화면 받기' : '다시 연결';
-    $('#audience-pair-code').hidden = !(isTeam && status === 'pending' && code);
+    $('#audience-pair-code').hidden = !(status === 'pending' && code);
     $('#audience-pair-code').textContent = code;
     $('#audience-drawing-status').textContent = !connected && currentState ? '연결 끊김 · 마지막으로 받은 그림입니다.' : needsSnapshot ? '그림 갱신 대기' : hasSnapshot ? currentState?.endedAt ? '게임 종료 · 마지막 그림입니다.' : drawingMode==='direct'?`실시간 연결${Number.isFinite(drawingLatency)?' · 왕복 '+Math.round(drawingLatency)+'ms':''}`:'서버 연결 · 그림 수신 중' : '그림을 받고 있어요.';
     $('#audience-drawing-status').classList.toggle('audience-offline', !connected && Boolean(currentState));
     updateDrawingDiagnostics();
+    renderEntryStatus();
     updateControls();
   }
   function interpolationMs() {
@@ -5717,6 +6351,7 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
   function renderClock() {
     const element = $('#audience-timer');
     if (!currentState) { element.textContent = '—'; return; }
+    renderLastResultNotice();
     const remaining = Math.max(0, clock.remainingMs - (clock.running ? interpolationMs() : 0));
     const seconds = Math.ceil(remaining / 1000);
     element.textContent = clock.durationMs === 0 ? '제한 없음' : `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -5736,7 +6371,8 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     $('#audience-scores').innerHTML = rows.length ? rows.map(row => {
       const team = scoreType === 'team' ? row : currentState.teams.find(item => item.id === row.teamId);
       const subname = scoreType === 'person' ? `<small class="audience-subname">${esc(team?.name || '소속 없음')}</small>` : '';
-      return `<div class="score-row ${isTeam && scoreType === 'team' && row.id === teamId ? 'is-own-team' : ''}"><span class="score-rank">${row.rank}</span><span class="team-dot" style="--team-color:${team?.color || '#748299'}"></span><span class="score-name">${esc(row.name)}${subname}</span><strong class="score-value">${row.score}<small>점</small></strong></div>`;
+      const mine = scoreType === 'person' ? participant?.type === 'person' && row.id === participant.personId : row.id === participant?.teamId;
+      return `<div class="score-row ${mine ? 'is-own-team' : ''}"><span class="score-rank">${row.rank}</span><span class="team-dot" style="--team-color:${team?.color || '#748299'}"></span><span class="score-name">${esc(row.name)}${subname}</span><strong class="score-value">${row.score}<small>점</small></strong></div>`;
     }).join('') : '<p class="audience-note">아직 등록된 개인 참가자가 없습니다.</p>';
     for (const button of main.querySelectorAll('[data-audience-action="scores"]')) {
       const active = button.dataset.type === scoreType;
@@ -5748,13 +6384,13 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     const winner = currentState.round.winner;
     const ended = Boolean(currentState.endedAt);
     $('#audience-round-label').textContent = ended ? '게임이 끝났어요. 최종 순위를 확인해 주세요.' : winner ? '정답자가 나왔어요!' : !clock.scoringStarted ? '출제자가 그림을 그리면 문제가 시작됩니다.' : !clock.scoringRunning ? '잠시 쉬는 중이에요.' : '그림을 보고 함께 맞혀 보세요.';
-    $('#audience-winner').classList.toggle('hidden', !winner);
-    $('#audience-winner').textContent = winner ? `${winner.name} 정답! +${winner.points}점` : '';
-    $('#audience-view-note').textContent = ended ? '게임이 종료되었습니다. 마지막 그림과 최종 점수는 계속 볼 수 있습니다.' : isTeam ? '그림을 보고 우리 반의 답을 모아 보내 주세요.' : '관전 화면에서는 그림이나 점수를 바꿀 수 없습니다.';
-    if (isTeam) {
-      const team = ownTeam();
-      $('#audience-team-name').textContent = team ? `${team.name}의 답안` : '참가 팀을 확인해 주세요';
-      $('#audience-team-score').textContent = team ? `우리 반 누적 ${scoreOf(currentState, 'team', team.id)}점 · 빠르게 맞힐수록 높은 점수` : '이 주소의 팀이 참가자 목록에 없습니다. 출제 교실에서 새 참가 주소를 받아 주세요.';
+    renderLastResultNotice();
+    $('#audience-view-note').textContent = ended ? '게임이 종료되었습니다. 마지막 그림과 최종 점수는 계속 볼 수 있습니다.' : participant?.type === 'team' ? '그림을 보고 우리 반의 답을 모아 보내 주세요.' : participant?.type === 'person' ? '그림을 보고 내 이름으로 정답에 도전해 보세요.' : '그림과 점수를 함께 보고 있어요. 반 · 팀이나 개인으로 참가하면 답안도 보낼 수 있어요.';
+    if (isPlayer()) {
+      const target = ownTarget();
+      $('#audience-team-name').textContent = target ? `${target.name}의 답안` : '참가 정보를 확인해 주세요';
+      $('#audience-team-score').textContent = target ? `${participant.type === 'team' ? '우리 반 · 팀' : '내'} 누적 ${scoreOf(currentState, participant.type, target.id)}점 · 빠르게 맞힐수록 높은 점수` : '내 점수 항목이 참가 명단에 없습니다. 진행자에게 명단 복구를 요청해 주세요.';
+      $('#audience-answer-label').textContent = participant.type === 'team' ? '우리 반 · 팀의 답' : '내 답';
       $('#audience-answer-card').hidden = ended;
     }
     renderJoinChoices();
@@ -5779,6 +6415,29 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     canvas.dataset.drawingFrameSeq = String(latestDrawingFrameSeq);
     canvas.dataset.drawingTransport = drawingMode;
     canvas.dataset.drawingCurrentRound = String(drawingMatchesState());
+  }
+  function receiveLastResult(value, incoming) {
+    const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 180;
+    if (!value || typeof value !== 'object' || !validId(value.eventId) || !validId(value.fromRoundId) || value.roundId !== incoming.round.id || !['team', 'person'].includes(value.type) || typeof value.name !== 'string' || !value.name || value.name.length > 120 || !Number.isSafeInteger(value.points) || value.points < 1 || value.points > 1000 || !Number.isFinite(value.displayMs) || value.displayMs <= 0) {
+      lastResult = null;
+      lastResultDeadline = Math.min(lastResultDeadline, performance.now());
+      return;
+    }
+    const deadline = performance.now() + Math.min(4000, value.displayMs);
+    // Use the host's remaining duration rather than its wall clock. Repeated
+    // state packets can shorten a banner, but must never restart its countdown.
+    lastResultDeadline = value.eventId === lastResultId ? Math.min(lastResultDeadline, deadline) : deadline;
+    lastResultId = value.eventId;
+    lastResult = { eventId: value.eventId, roundId: value.roundId, name: value.name, points: value.points };
+  }
+  function renderLastResultNotice() {
+    const winner = currentState?.round.winner;
+    const recent = !winner && lastResult?.roundId === currentState?.round.id && performance.now() < lastResultDeadline ? lastResult : null;
+    const text = winner ? `${winner.name} 정답! +${winner.points}점` : recent ? `${recent.name} 정답! +${recent.points}점 · 다음 문제를 준비해요.` : '';
+    if (text === lastResultRendered) return;
+    lastResultRendered = text;
+    $('#audience-winner').classList.toggle('hidden', !text);
+    $('#audience-winner').textContent = text;
   }
   function applyPreview(message) {
     const frameSeq = validRevision(message.frameSeq) ? message.frameSeq : -1;
@@ -5819,21 +6478,17 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
       }
       if (pendingPreview && retiredDrawingScopes.has(pendingPreview.scope)) pendingPreview = null;
       clearPending(); lastSentAt = -Infinity;
-      if (isTeam) $('#audience-answer').value = '';
+      if (isPlayer()) $('#audience-answer').value = '';
       setAnswerNotice('새 라운드가 시작되었어요. 그림을 보고 답을 보내 주세요.');
     }
     currentState = incoming; stateRevision = message.revision;
+    receiveLastResult(message.lastResult, incoming);
     clock = { remainingMs: time.remainingMs, running: time.running, durationMs, scoringElapsedMs: speedScoring ? time.scoringElapsedMs : 0, scoringStarted: speedScoring ? time.scoringStarted : message.ready !== false, scoringRunning: speedScoring ? time.scoringRunning : message.ready !== false, speedScoring, points: Number.isSafeInteger(time.points) && time.points >= 1 && time.points <= 1000 ? time.points : incoming.settings.points, receivedAt: performance.now() };
-    if (isTeam && !ownTeam() && pending) clearPending('우리 반이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true);
+    if (isPlayer() && !ownTarget() && pending) clearPending('내 점수 항목이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true);
     else if (incoming.endedAt && pending) clearPending('게임이 종료되어 답안을 다시 보내지 않았습니다. 최종 순위를 확인해 주세요.');
     else if (incoming.round.winner && pending) clearPending('첫 정답자가 확정되었어요. 이후 제출은 점수에 반영되지 않습니다.');
     else if (pending && answerPhase()) pausePending();
-    if (pending?.paused && online()) {
-      if (pending.message.roundId !== incoming.round.id || pending.message.sessionId !== incoming.sessionId) clearPending('라운드가 바뀌어 이전 제출을 다시 보내지 않았습니다.');
-      else if (answerPhase()) pausePending();
-      else if (pending.retries === 0) retryPending();
-      else clearPending('연결 전에 보낸 답안의 접수 여부는 진행자에게 확인해 주세요.', true);
-    }
+    resumeAnswerPending();
     renderState();
     if (needsSnapshot || !drawingMatchesState()) requestSync();
   }
@@ -5894,10 +6549,13 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
       if (message.kind === 'drawing-signal') {fast?.receiveSignal(message);return;}
       if (message.kind === 'state') receiveState(message);
       else if (message.kind === 'drawing') receiveDrawing(message);
-      else if (isTeam && message.kind === 'guess-ack') receiveAck(message);
+      else if (message.kind === 'participate-ack') receiveParticipantAck(message);
+      else if (message.kind === 'participation-replaced') receiveParticipationReplaced();
+      else if (message.kind === 'guess-ack') receiveAck(message);
     } catch {
       if (message.kind === 'drawing') { needsSnapshot = true; hasPreview = false; try { draw.preview(null); } catch {} requestSync(); }
       if (message.kind === 'state') stateRevision = -1;
+      if (message.kind === 'participate-ack') { if (joining) joining.paused = true; membershipConfirmed = false; entryEditing = true; setJoinNotice('참가 확인 정보를 읽지 못했어요. 참가 다시 확인을 눌러 주세요.', true); }
       statusMessage = '진행 자료 일부를 읽지 못했습니다. 다시 연결해 최신 정보를 받아 주세요.';
       renderConnection();
     }
@@ -5907,22 +6565,29 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     const id = pending?.message.requestId;
     retryTimer = setTimeout(() => {
       if (!pending || pending.message.requestId !== id) return;
-      if (isTeam && !ownTeam()) { clearPending('우리 반이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true); return; }
+      if (isPlayer() && !ownTarget()) { clearPending('내 점수 항목이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true); return; }
       if (currentState?.endedAt || currentState?.round.winner) { clearPending('게임 또는 이번 문제가 끝나 답안을 다시 보내지 않았습니다.'); return; }
       if (answerPhase()) { pausePending(); return; }
-      if (!online()) { pausePending(); return; }
+      if (!online() || !membershipConfirmed) { pausePending(); return; }
       if (pending.retries === 0) retryPending();
       else clearPending('접수 확인이 늦어지고 있어요. 중복 제출 전에 진행자에게 확인해 주세요.', true);
     }, RETRY_MS);
   }
   function retryPending() {
-    if (!pending || !online()) return;
-    if (isTeam && !ownTeam()) { clearPending('우리 반이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true); return; }
+    if (!pending || !online() || !membershipConfirmed) return;
+    if (isPlayer() && !ownTarget()) { clearPending('내 점수 항목이 참가 명단에서 제외되어 답안 전송을 멈췄습니다.', true); return; }
     if (!currentState || currentState.endedAt || currentState.round.winner || pending.message.sessionId !== currentState.sessionId || pending.message.roundId !== currentState.round.id) { clearPending('진행 상태가 바뀌어 이전 답안을 다시 보내지 않았습니다.'); return; }
     if (answerPhase()) { pausePending(); return; }
     pending.retries++; pending.paused = false;
     if (!link.send(pending.message)) { pausePending(); setAnswerNotice('전송이 멈췄습니다. 다시 연결해 접수 여부를 확인해 주세요.', true); return; }
     setAnswerNotice('접수 여부를 다시 확인하고 있어요.'); scheduleRetry(); updateControls();
+  }
+  function resumeAnswerPending() {
+    if (!pending?.paused || !membershipConfirmed || !online() || !currentState) return;
+    if (pending.message.roundId !== currentState.round.id || pending.message.sessionId !== currentState.sessionId) clearPending('라운드가 바뀌어 이전 제출을 다시 보내지 않았습니다.');
+    else if (answerPhase()) pausePending();
+    else if (pending.retries === 0) retryPending();
+    else clearPending('연결 전에 보낸 답안의 접수 여부는 진행자에게 확인해 주세요.', true);
   }
   function submitGuess(buzz = false) {
     if (!answersOpen() || pending) return;
@@ -5941,33 +6606,35 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     if (online()) freezeClock();
     fast?.destroy();fast=null;drawingMode='relay';drawingLatency=null;
     generation++; const currentGeneration = generation;
-    pausePending();
+    pausePending(); pauseRegistration();
     const previous = link; link = null; previous?.destroy();
     status = 'connecting'; statusMessage = ''; code = ''; stateRevision = -1; lastSyncAt = -Infinity;
     drawingRevision = -1; hasSnapshot = false; needsSnapshot = false;
     drawingScope = ''; previewFrameSeq = -1; latestDrawingFrameSeq = -1; requiredDrawingRevision = -1; previewStroke = null; pendingPreview = null; retiredDrawingScopes.clear();
     draw.preview(null); hasPreview = false;
     renderConnection();
-    if (!/^gq-(?:[a-f0-9]{12}|[a-f0-9]{32})$/.test(boardId) || (isTeam && (!teamId || teamId.length > 180 || /\s/.test(teamId)))) {
-      status = 'error'; statusMessage = '연결 주소가 올바르지 않습니다. 출제 교실에서 관전 주소나 우리 반 참가 주소를 다시 받아 주세요.'; renderConnection(); return;
+    if (!/^gq-(?:[a-f0-9]{12}|[a-f0-9]{32})$/.test(boardId)) {
+      status = 'error'; statusMessage = '연결 주소가 올바르지 않습니다. 출제 교실에서 참가 주소를 다시 받아 주세요.'; renderConnection(); return;
     }
     const live = callback => (...args) => { if (!destroyed && generation === currentGeneration) callback(...args); };
     link = new AudienceLink(boardId, {
-      role, teamId,
+      // Drawing transport remains intact when a participant changes name or role.
+      // The host binds game permissions to the private participate handshake.
+      role: 'spectator',
       onStatus: live((nextStatus, message) => {
         if (status === 'connected' && nextStatus !== 'connected') freezeClock();
         status = nextStatus; statusMessage = typeof message === 'string' ? message : '';
-        if (nextStatus !== 'connected') pausePending();
+        if (nextStatus !== 'connected') { pausePending(); pauseRegistration(); }
         renderConnection(); renderClock();
       }),
       onCode: live(value => { code = /^\d{6}$/.test(String(value)) ? String(value) : ''; status = 'pending'; renderConnection(); }),
-      onConnected: live(() => { status = 'connected'; statusMessage = ''; code = ''; startFastDrawing();renderConnection(); }),
-      onResumed: live(() => { status = 'connected'; statusMessage = ''; code = ''; if(!fast)startFastDrawing();lastSyncAt = -Infinity; requestSync(); renderConnection(); renderClock(); }),
-      onRejected: live((kind,message)=>{if(isTeam)queueMicrotask(()=>{if(!destroyed&&generation===currentGeneration)chooseTeam('',message);});}),
+      onConnected: live(() => { status = 'connected'; statusMessage = ''; code = ''; startFastDrawing(); if (entryProfile && !participationReplaced) beginRegistration(entryProfile, true); renderConnection(); }),
+      onResumed: live(() => { status = 'connected'; statusMessage = ''; code = ''; if(!fast)startFastDrawing(); if (entryProfile && !participationReplaced) beginRegistration(entryProfile, true); lastSyncAt = -Infinity; requestSync(); renderConnection(); renderClock(); }),
+      onRejected: live((kind, message) => { pauseRegistration(); entryEditing = true; setJoinNotice(typeof message === 'string' ? message : '교실 화면에 연결하지 못했어요. 참가 주소를 다시 확인해 주세요.', true); }),
       onDisconnected: live(() => {
         if (status === 'connected') freezeClock();
         fast?.destroy();fast=null;drawingMode='relay';drawingLatency=null;
-        pausePending(); status = 'disconnected';
+        pausePending(); pauseRegistration(); status = 'disconnected';
         statusMessage = '마지막 그림과 점수를 유지하며 자동으로 다시 연결하고 있습니다.';
         if (pending) setAnswerNotice('연결이 끊겼습니다. 다시 연결한 뒤 답안 접수 여부를 확인해 주세요.', true);
         renderConnection(); renderClock();
@@ -5979,23 +6646,31 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
   const click = event => {
     const button = event.target.closest('[data-audience-action]');
     if (!button || !main.contains(button) || button.disabled) return;
-    if (button.dataset.audienceAction === 'reconnect') { if(link?.connected)requestSync();else connect(); }
+    if (button.dataset.audienceAction === 'reconnect') { if(link?.connected) { requestSync(); if (entryProfile && !membershipConfirmed) beginRegistration(entryProfile, true); } else connect(); }
     else if (button.dataset.audienceAction === 'buzz') submitGuess(true);
     else if (button.dataset.audienceAction === 'scores') { scoreType = button.dataset.type === 'person' ? 'person' : 'team'; renderScores(); }
+    else if (button.dataset.audienceAction === 'edit-entry') { entryEditing = true; joinNotice = ''; joinNoticeError = false; populateEntryForm(); $('#audience-join-name').focus(); }
+    else if (button.dataset.audienceAction === 'cancel-entry') { entryEditing = false; joinNotice = ''; joinNoticeError = false; populateEntryForm(); }
+    else if (button.dataset.audienceAction === 'new-participant') startNewParticipant();
   };
   const submit = event => { event.preventDefault(); submitGuess(false); };
   const input = () => updateControls();
   const keydown = event => { if (event.key === 'Enter' && event.isComposing) event.preventDefault(); };
-  const resume = () => { if(!document.hidden){draw.resize();requestSync();} };
+  const resume = () => { if(!document.hidden){draw.resize();requestSync();sendPresence(true);} };
   main.addEventListener('click', click);
   $('#audience-guess-form')?.addEventListener('submit', submit);
   $('#audience-answer')?.addEventListener('input', input);
   $('#audience-answer')?.addEventListener('keydown', keydown);
   document.addEventListener('visibilitychange',resume);
   window.addEventListener('pageshow',resume);
-  const teamChange=event=>chooseTeam(event.target.value);
+  const entrySubmit = event => { event.preventDefault(); submitEntry(); };
+  const typeChange = () => { if ($('#audience-join-kind').value !== 'team' && entryTeamChoice === '__new__') entryTeamChoice = ''; renderJoinChoices(); };
+  const teamChange = event => { entryTeamChoice = event.target.value; renderJoinChoices(); };
+  $('#audience-entry-form').addEventListener('submit', entrySubmit);
+  $('#audience-join-kind').addEventListener('change', typeChange);
   $('#audience-join-team').addEventListener('change',teamChange);
-  const ticker = setInterval(()=>{renderClock();if(needsSnapshot)requestSync();},250);
+  const ticker = setInterval(()=>{renderClock();if(needsSnapshot)requestSync();sendPresence();},250);
+  populateEntryForm();
   connect();
   return {
     reconnect: connect,
@@ -6003,9 +6678,11 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
     destroy() {
       if (destroyed) return;
       destroyed = true; generation++;
-      clearTimeout(retryTimer); clearInterval(ticker);
+      clearTimeout(retryTimer); clearTimeout(joinRetryTimer); clearInterval(ticker);
       fast?.destroy();link?.destroy(); draw.destroy();
       $('#audience-join-team')?.removeEventListener('change',teamChange);
+      $('#audience-join-kind')?.removeEventListener('change',typeChange);
+      $('#audience-entry-form')?.removeEventListener('submit',entrySubmit);
       main.removeEventListener('click', click);
       $('#audience-guess-form')?.removeEventListener('submit', submit);
       $('#audience-answer')?.removeEventListener('input', input);
@@ -6020,13 +6697,14 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
 return { initAudience };
 })();
 const { makeDrawId, createDrawState, normalizeDrawState, exportPublicState, awardWinner, undoWinner, nextDrawRound, adjustScore, scoreOf, getDrawRankings, importQuizRoster, SPEED_SCORE_RULES, scoreForElapsed, scoringElapsedMs, startScoring, pauseScoring, endDrawGame, resumeDrawGame } = DrawModel;
-const { WORD_CATEGORIES, pickSecretWord } = DrawWords;
+const { WORD_CATEGORIES, pickSecretWord, normalizePromptSettings, pickSecretPrompt } = DrawWords;
 const { DrawingBoard } = DrawCanvas;
 const { FastDrawingLink } = DrawFast;
 const { BoardLink, ControllerLink, AudienceLink } = DrawLink;
 const { initAudience } = DrawAudience;
 const { normalizeAnswer, answersMatch, earliestCorrectGuess } = DrawAnswers;
 const { renderGameResults } = DrawResults;
+const { ParticipantRegistry } = DrawParticipants;
 const { addRosterEntries, removeRosterEntry, restoreRosterEntry, updateRosterEntry, normalizeRosterArchive } = DrawRoster;
 
 const $ = (selector, parent = document) => parent.querySelector(selector);
@@ -6035,7 +6713,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;'
 const STORE = 'gureo-classroom.v1';
 const DRAWING_STORE = 'gureo-drawing.v1';
 const WORD_STORE = 'gureo-private-words.v1';
-const LINK_VERSION = '20261215-1';
+const LINK_VERSION = '20261215-2';
 const SCORE_RULE = '100점에서 시작 · 10초마다 10점 감소 · 최소 10점';
 const CONNECTION_HELP = '컴퓨터와 아이패드에서 이 사이트를 열고 인터넷에 연결해 주세요. 잠시 끊기면 같은 기기로 자동 재접속합니다.';
 const RELAY_NOTICE = '연결 서버는 그림·점수·제출 답안을 잠시 전달합니다. 제시어 자체는 아이패드에만 보관합니다.';
@@ -6098,7 +6776,13 @@ let drawingRevision=0, drawingFrameSeq=0, previousDrawing=[], guesses=[], remote
 const guessRequests=new Map(), teamGuessTimes=new Map();
 const audienceSyncTimes=new Map();
 const fastDrawings=new Map();
+const participants=new ParticipantRegistry();
+const participationRequests=new Map(), participationTimes=new Map(), participationLatest=new Map();
+let remotePresence=[], remoteAnonymousCount=0;
+const presenceRenderKeys=new Map();
 let guessSequence=0, autoJudgePausedRound='';
+let lastAutoAdvance=null, lastCompletedDrawing=null, restorePromptFrom='';
+let remoteLastResult=null, remoteRestorePromptFrom='';
 let lastControllerSync=-Infinity;
 const autoAttempted=new Set();
 const autoRetryAfterEnd=new Set();
@@ -6143,24 +6827,60 @@ function displayedPoints(current=isController?remoteState:state) {
 }
 function sendBoardState(peerId='') {
   if(isController || isAudience || !link) return;
-  const data={kind:'state',protocol:1,state:exportPublicState(state),clock:clockSnapshot(),revision,drawingRevision,drawingFrameSeq,ready:preparedRound===state.round.id};
+  const data={kind:'state',protocol:1,state:exportPublicState(state),clock:clockSnapshot(),revision,drawingRevision,drawingFrameSeq,...presenceSnapshot(),lastResult:roundResultSnapshot(),restorePromptFrom,ready:preparedRound===state.round.id};
   if(peerId) link.sendTo(peerId,data); else { link.send(data); link.broadcast(data); }
 }
 function changed() { revision++; saveBoard(); renderBoard(); sendBoardState(); }
-function newRound() { state=nextDrawRound(state); preparedRound='';guesses=[];guessSequence=0;guessRequests.clear();teamGuessTimes.clear();draw.clear();resetClock();changed();sendGuesses(); }
+function newRound() { state=nextDrawRound(state);lastAutoAdvance=null;restorePromptFrom='';preparedRound='';guesses=[];guessSequence=0;guessRequests.clear();teamGuessTimes.clear();draw.clear();resetClock();changed();sendGuesses(); }
+function canUndoAutoAdvance(){
+  return Boolean(lastAutoAdvance&&lastAutoAdvance.sessionId===state.sessionId&&lastAutoAdvance.nextRoundId===state.round.id&&!state.endedAt&&!state.round.scoring.started&&!state.round.winner&&state.events.some(e=>e.id===lastAutoAdvance.round.winner.eventId&&!e.voided));
+}
+function roundResultSnapshot(){
+  if(!lastAutoAdvance||lastAutoAdvance.sessionId!==state.sessionId)return null;
+  const winner=lastAutoAdvance.round.winner;
+  return {eventId:winner.eventId,name:winner.name,type:winner.type,points:winner.points,fromRoundId:lastAutoAdvance.round.id,roundId:lastAutoAdvance.nextRoundId,roundNumber:lastAutoAdvance.round.number,expiresAt:lastAutoAdvance.expiresAt,displayMs:Math.max(0,lastAutoAdvance.expiresAt-Date.now()),canUndo:canUndoAutoAdvance()};
+}
+function advanceAfterAward(awarded){
+  // Validate the whole transition before changing either points or the canvas.
+  const next=nextDrawRound(awarded);
+  draw?.setReadOnly?.(true);
+  const strokes=draw?.serialize?.()||[];
+  lastAutoAdvance={sessionId:awarded.sessionId,round:awarded.round,nextRoundId:next.round.id,strokes,guesses:guesses.map(g=>({...g})),expiresAt:Date.now()+4000};
+  lastCompletedDrawing={roundNumber:awarded.round.number,strokes};
+  state=next;restorePromptFrom='';preparedRound='';guesses=[];guessSequence=0;guessRequests.clear();teamGuessTimes.clear();
+  draw.clear();resetClock();
+}
+function undoAutoAdvance(expectedWinnerId){
+  if(!canUndoAutoAdvance()||lastAutoAdvance.round.winner.eventId!==expectedWinnerId)throw new Error('다음 그림을 시작하기 전에만 직전 정답을 취소할 수 있습니다.');
+  const previous=lastAutoAdvance;
+  const undone=undoWinner({...state,round:previous.round});
+  const restoredId=makeDrawId('round');
+  state=normalizeDrawState({...undone,round:{...undone.round,id:restoredId,scoring:{...undone.round.scoring,runningSince:0}}});
+  restorePromptFrom=previous.round.id;preparedRound='';lastAutoAdvance=null;
+  guesses=previous.guesses.map(g=>({...g,roundId:restoredId}));guessSequence=Math.max(0,...guesses.map(g=>g.arrivalSeq||0));guessRequests.clear();teamGuessTimes.clear();
+  // A restored round gets a complete picture, even if its old drawing was only
+  // one stroke. Avoid classifying that load as a continuation of the blank round.
+  previousDrawing=previous.strokes;
+  draw.load(previous.strokes);
+}
 function applyBoardAction(action,request) {
   switch(action) {
-    case 'award': {
+    case 'award':
+    case 'award-next': {
       if(state.endedAt)throw Object.assign(new Error('게임이 종료되어 정답을 추가할 수 없습니다.'),{code:'GAME_ENDED'});
+      if(action==='award-next'&&!state.round.scoring.started)throw new Error('첫 그림을 그리거나 문제 시작을 누른 뒤 정답자를 선택해 주세요.');
       let elapsed=scoringElapsedMs(state),awardState=state;
       if(request.guessId){
-        const received=guesses.find(g=>g.id===request.guessId&&g.roundId===state.round.id&&g.teamId===request.targetId);
-        if(request.targetType!=='team'||!received)throw new Error('현재 문제에 접수된 답안을 찾을 수 없습니다.');
+        const received=guesses.find(g=>g.id===request.guessId&&g.roundId===state.round.id&&(g.targetType||'team')===request.targetType&&(g.targetId||g.teamId)===request.targetId);
+        if(!received)throw new Error('현재 문제에 접수된 답안을 찾을 수 없습니다.');
         elapsed=received.elapsedMs;
         awardState={...state,round:{...state.round,scoring:{started:true,elapsedMs:elapsed,runningSince:0}}};
       }
-      state=awardWinner(awardState,{type:request.targetType,id:request.targetId,roundId:request.roundId,requestId:request.requestId,points:scoreForElapsed(elapsed)});stopClock();break;
+      const awarded=awardWinner(awardState,{type:request.targetType,id:request.targetId,roundId:request.roundId,requestId:request.requestId,points:scoreForElapsed(elapsed)});
+      if(action==='award-next')advanceAfterAward(awarded);else{state=awarded;stopClock();}
+      break;
     }
+    case 'undo-auto':undoAutoAdvance(request.expectedWinnerId);break;
     case 'undo':
       if((state.round.winner?.eventId || '')!==request.expectedWinnerId) throw new Error('정답자 정보가 바뀌었습니다. 화면을 확인하고 다시 눌러 주세요.');
       state=undoWinner(state); break;
@@ -6172,7 +6892,7 @@ function applyBoardAction(action,request) {
     case 'replace-prompt':
       if(state.round.winner) throw new Error('다음 문제로 넘어간 뒤 제시어를 지정해 주세요.');
       if(state.endedAt)throw new Error('게임이 종료되었습니다. 게임을 계속한 뒤 제시어를 바꿔 주세요.');
-      state={...state,round:{...state.round,id:makeDrawId('round'),scoring:{started:false,elapsedMs:0,runningSince:0}}};
+      state={...state,round:{...state.round,id:makeDrawId('round'),scoring:{started:false,elapsedMs:0,runningSince:0}}};lastAutoAdvance=null;restorePromptFrom='';
       guesses=[];guessSequence=0;guessRequests.clear();teamGuessTimes.clear();draw.clear();resetClock();preparedRound=state.round.id;break;
     default: throw new Error('지원하지 않는 리모컨 요청입니다.');
   }
@@ -6208,7 +6928,7 @@ function handleBoardMessage(message) {
 function startBoardLink() {
   for(const fast of fastDrawings.values())fast.destroy();fastDrawings.clear();
   if(link) link.destroy();
-  audienceSyncTimes.clear();
+  audienceSyncTimes.clear();participants.clearConnections();participationTimes.clear();
   link=new BoardLink({
     canJoinTeam(teamId) { return state.teams.some(team=>team.id===teamId); },
     onStatus(status,message) { linkStatus=status; linkMessage=message; rememberRoomURL(); updateBoardConnection(); if(dialog.open && (dialog.dataset.kind==='pair'||(dialog.dataset.kind==='invite'&&!canInviteDevices()))) showPairDialog(); },
@@ -6217,8 +6937,8 @@ function startBoardLink() {
     onResumed() { updateBoardConnection(); sendBoardState(); sendGuesses(); for(const peer of link?.audience||[]) sendDrawingSnapshot(peer.peerId); },
     onDisconnected() { preparedRound=''; updateBoardConnection(); renderBoard(); toast('아이패드 연결을 자동으로 복구하고 있습니다. 화면을 열어 두세요.'); },
     onCommand:handleBoardMessage,
-    onAudienceConnected(peer) {sendBoardState(peer.peerId);sendDrawingSnapshot(peer.peerId);startFastDrawing(peer);updateAudienceCount();if(dialog.dataset.kind==='pair'&&!link.pending)closeDialog();},
-    onAudienceDisconnected(peer) {if(peer?.peerId){audienceSyncTimes.delete(peer.peerId);fastDrawings.get(peer.peerId)?.destroy();fastDrawings.delete(peer.peerId);}updateAudienceCount();},
+    onAudienceConnected(peer) {sendBoardState();sendDrawingSnapshot(peer.peerId);startFastDrawing(peer);updateAudienceCount();if(dialog.dataset.kind==='pair'&&!link.pending)closeDialog();},
+    onAudienceDisconnected(peer) {if(peer?.peerId){participants.markDisconnected(peer.peerId);participationTimes.delete(peer.peerId);audienceSyncTimes.delete(peer.peerId);fastDrawings.get(peer.peerId)?.destroy();fastDrawings.delete(peer.peerId);}updateAudienceCount();sendBoardState();},
     onAudienceMessage:handleAudienceMessage,
   });
   link.start();
@@ -6285,9 +7005,7 @@ function renderBoard() {
   draw?.setReadOnly(ended);
   $('#board-round').textContent=String(state.round.number).padStart(2,'0');
   $('#board-progress').textContent=ended?'게임 종료 · 최종 순위를 확인해 주세요.':state.round.winner?'정답! 다음 그림도 도전해 볼까요?':state.round.scoring?.started?(isScoringRunning()?'그림을 보고 정답을 맞혀 보세요.':'잠시 멈춤 · 계속을 누르면 다시 시작합니다.'):preparedRound===state.round.id?'첫 선을 그리면 점수 시간이 시작됩니다.':link?.connected?'아이패드에서 제시어를 준비하고 있어요.':'아이패드에서 제시어를 확인해 주세요.';
-  const winner=$('#board-winner'); winner.classList.toggle('hidden',!state.round.winner);
-  winner.innerHTML=state.round.winner?`${icon('trophy')}<strong>${esc(state.round.winner.name)}</strong> 정답! <span>+${state.round.winner.points}점</span>`:'';
-  $('#board-undo-winner').disabled=ended||!state.round.winner;
+  $('#board-save-previous').hidden=!lastCompletedDrawing?.strokes?.length;
   $$('#board-view [data-action="score-tab"]').forEach(b=>{b.classList.toggle('active',b.dataset.type===scoreTab); b.setAttribute('aria-pressed',String(b.dataset.type===scoreTab));});
   const rows=getDrawRankings(state,scoreTab);
   $('#board-scores').innerHTML=rows.length?rows.map(row=>{
@@ -6303,6 +7021,24 @@ function renderBoard() {
   $('#pen-width').disabled=ended;if($('#custom-pen-color'))$('#custom-pen-color').disabled=ended;
   updateBoardConnection();updateAudienceCount();renderClock();
 }
+function renderRoundFeedback(){
+  const current=isController?remoteState:state;if(!current)return;
+  const recent=isController?remoteLastResult:roundResultSnapshot();
+  const fresh=recent&&recent.roundId===current.round.id&&(isController?performance.now()<recent.displayUntil:recent.displayMs>0);
+  const shown=current.endedAt?null:current.round.winner||(fresh?recent:null);
+  const banner=$(isController?'#controller-winner':'#board-winner');
+  if(banner){
+    banner.classList.toggle('hidden',!shown);
+    const text=shown?`${shown.name} 정답! +${shown.points}점${current.round.winner?'':' · 다음 문제 준비 완료'}`:'';
+    if(banner.textContent!==text)banner.textContent=text;
+  }
+  const undo=$(isController?'#controller-undo-winner':'#board-undo-winner');
+  if(undo){
+    const canUndoRecent=Boolean(recent?.canUndo&&recent.roundId===current.round.id&&!current.round.scoring.started);
+    undo.textContent=current.round.winner?'정답자 선택 취소':'직전 정답 취소';
+    undo.disabled=Boolean(current.endedAt)||!(current.round.winner||canUndoRecent)||(isController&&(!link?.connected||Boolean(pendingCommand)));
+  }
+}
 
 function renderClock() {
   if(isAudience)return;
@@ -6315,18 +7051,20 @@ function renderClock() {
   $$('[data-timer]').forEach(el=>{el.textContent=text;el.classList.toggle('is-running',running);el.classList.toggle('is-expired',secs===0&&activeState.settings.timerSeconds>0);});
   const btn=$(isController?'#controller-timer-button':'#board-timer-button');
   btn.textContent=running?'잠시 멈춤':activeState.round.scoring?.started?'계속':'문제 시작';
-  btn.disabled=Boolean(activeState.endedAt)||Boolean(activeState.round.winner)||(isController&&(!link?.connected||Boolean(pendingCommand)));
+  btn.disabled=Boolean(activeState.endedAt)||Boolean(activeState.round.winner)||(isController&&(!link?.connected||Boolean(pendingCommand)||!secret.word));
   const points=$(isController?'#controller-current-points':'#board-current-points');
   if(points){
     const pointsLabel=activeState.endedAt?'최종 결과':activeState.round.winner?`이번 정답 ${activeState.round.winner.points}점`:`현재 정답 점수 ${displayedPoints(activeState)}점`;
     if(points.textContent!==pointsLabel)points.textContent=pointsLabel;
   }
   $$('[data-action="timer-reset"]').forEach(el=>{el.disabled=Boolean(activeState.endedAt)||Boolean(activeState.round.scoring?.started);});
+  renderRoundFeedback();
 }
 
 // Private controller state is never read or sent by the computer view.
-let wordPrefs={category:'all',customWords:[]};
-let secret={roundId:'',sessionId:'',word:'',source:'',used:[]}, secretVisible=false, secretHideTimer;
+let wordPrefs=normalizePromptSettings({mode:'mixed',categoryIds:['all'],customWords:[]});
+let setupPromptedSession='';
+let secret={roundId:'',sessionId:'',word:'',source:'',used:[],pickerState:{},setupSessionId:'',history:[]}, secretVisible=false, secretHideTimer;
 function privateStorageKey() { return `gureo-secret.${boardId}`; }
 function saveSecret() { if(isController) writeJSON(privateStorageKey(),secret,sessionStorage); }
 function hideSecret() {
@@ -6342,21 +7080,43 @@ function revealSecret() {
   $('#reveal-button').innerHTML=`${icon('eye-off')}제시어 가리기`;
   clearTimeout(secretHideTimer); secretHideTimer=setTimeout(hideSecret,30000);
 }
-function categoryName(id) { return id==='all'?'전체 분야':id==='custom'?'내 제시어':WORD_CATEGORIES.find(c=>c.id===id)?.name || '전체 분야'; }
+function categoryName(id) { return id==='all'?'전체 랜덤':id==='custom'?'내 제시어':WORD_CATEGORIES.find(c=>c.id===id)?.name || '전체 랜덤'; }
+function promptRangeLabel(){
+  if(wordPrefs.mode==='custom')return `내 제시어만 · ${wordPrefs.customWords.length}개`;
+  const names=wordPrefs.categoryIds.includes('all')?'전체 랜덤':wordPrefs.categoryIds.map(categoryName).join(' · ');
+  return `${names}${wordPrefs.mode==='mixed'&&wordPrefs.customWords.length?' + 내 제시어 번갈아':''}`;
+}
 function chooseWord() {
-  let word;
-  try { word=pickSecretWord(wordPrefs.category,secret.used,wordPrefs.customWords); }
-  catch(error) { if(error.code==='WORD_POOL_EXHAUSTED') { secret.used=[]; word=pickSecretWord(wordPrefs.category,[],wordPrefs.customWords); toast('제시어를 모두 사용해 새 순서로 시작합니다.'); } else throw error; }
-  secret.used=[...secret.used,word].slice(-1000);
-  return word;
+  const result=pickSecretPrompt(wordPrefs,secret.pickerState||{});
+  secret.pickerState=result.state;secret.source=categoryName(result.categoryId);
+  secret.used=[...(secret.used||[]),result.word].slice(-1000);
+  return result.word;
+}
+function rememberPrivatePrompt(){
+  if(!secret.word||!secret.roundId)return;
+  const saved={roundId:secret.roundId,word:secret.word,source:secret.source,used:[...(secret.used||[])],pickerState:JSON.parse(JSON.stringify(secret.pickerState||{}))};
+  secret.history=[...(secret.history||[]).filter(item=>item.roundId!==saved.roundId),saved].slice(-5);
 }
 function prepareSecretForRound() {
   if(!remoteState||remoteState.endedAt){if(remoteState?.endedAt)hideSecret();return;}
-  if(secret.sessionId!==remoteState.sessionId) secret={roundId:'',sessionId:remoteState.sessionId,word:'',source:'',used:[]};
+  if(secret.sessionId!==remoteState.sessionId) secret={roundId:'',sessionId:remoteState.sessionId,word:'',source:'',used:[],pickerState:{},setupSessionId:'',history:[]};
+  if(remoteRestorePromptFrom)autoJudgePausedRound=remoteState.round.id;
+  if(pendingCommand?.message?.action==='replace-prompt')return;
+  if(secret.setupSessionId!==remoteState.sessionId){
+    if(setupPromptedSession!==remoteState.sessionId){setupPromptedSession=remoteState.sessionId;queueMicrotask(()=>{if(!dialog.open&&link?.connected&&remoteState&&!remoteState.endedAt)showWordSettings();});}
+    return;
+  }
   if(secret.roundId!==remoteState.round.id || !secret.word) {
-    hideSecret(); secret.roundId=remoteState.round.id;
-    try { secret.word=chooseWord(); secret.source=categoryName(wordPrefs.category); }
-    catch(error) { secret.word=''; secret.source='제시어 지정 필요'; toast(error.message); }
+    const changedRound=secret.roundId!==remoteState.round.id;
+    rememberPrivatePrompt();hideSecret();secret.roundId=remoteState.round.id;
+    if(remoteRestorePromptFrom){
+      const previous=(secret.history||[]).find(item=>item.roundId===remoteRestorePromptFrom);
+      if(previous){secret.word=previous.word;secret.source=previous.source;secret.used=[...(previous.used||[])];secret.pickerState=JSON.parse(JSON.stringify(previous.pickerState||{}));}
+      else{secret.word='';secret.source='이전 제시어 직접 지정 필요';if(changedRound)toast('이 아이패드에 이전 제시어가 없습니다. 제시어 설정에서 직접 입력해 주세요.');}
+    }else{
+      try { secret.word=chooseWord(); }
+      catch(error) { secret.word='';secret.source='제시어 지정 필요';toast(error.message); }
+    }
     saveSecret();
   }
   if(secret.word && remoteReadyRound!==remoteState.round.id) {
@@ -6365,14 +7125,13 @@ function prepareSecretForRound() {
   }
 }
 function loadPrivateSettings() {
-  const prefs=readJSON(WORD_STORE,null);
-  if(prefs && typeof prefs==='object') {
-    const valid=['all','custom',...WORD_CATEGORIES.map(c=>c.id)];
-    wordPrefs={category:valid.includes(prefs.category)?prefs.category:'all',customWords:Array.isArray(prefs.customWords)?[...new Set(prefs.customWords.filter(w=>typeof w==='string').map(w=>w.trim()).filter(w=>w&&w.length<=80))].slice(0,500):[]};
-    if(wordPrefs.category==='custom'&&!wordPrefs.customWords.length) wordPrefs.category='all';
-  }
+  wordPrefs=normalizePromptSettings(readJSON(WORD_STORE,wordPrefs));
+  if(wordPrefs.mode==='custom'&&!wordPrefs.customWords.length)wordPrefs.mode='mixed';
   const saved=readJSON(privateStorageKey(),null,sessionStorage);
-  if(saved && typeof saved.word==='string' && saved.word.length<=80 && typeof saved.roundId==='string' && typeof saved.sessionId==='string') secret={roundId:saved.roundId,sessionId:saved.sessionId,word:saved.word,source:typeof saved.source==='string'?saved.source:'이전 제시어',used:Array.isArray(saved.used)?saved.used.filter(w=>typeof w==='string').slice(-1000):[]};
+  if(saved && typeof saved.word==='string' && saved.word.length<=80 && typeof saved.roundId==='string' && typeof saved.sessionId==='string'){
+    const history=Array.isArray(saved.history)?saved.history.filter(item=>item&&typeof item.roundId==='string'&&item.roundId.length<=180&&typeof item.word==='string'&&item.word&&item.word.length<=80).slice(-5).map(item=>({roundId:item.roundId,word:item.word,source:typeof item.source==='string'?item.source:'이전 제시어',used:Array.isArray(item.used)?item.used.filter(word=>typeof word==='string').slice(-1000):[],pickerState:item.pickerState&&typeof item.pickerState==='object'?item.pickerState:{}})):[];
+    secret={roundId:saved.roundId,sessionId:saved.sessionId,word:saved.word,source:typeof saved.source==='string'?saved.source:'이전 제시어',used:Array.isArray(saved.used)?saved.used.filter(w=>typeof w==='string').slice(-1000):[],pickerState:saved.pickerState&&typeof saved.pickerState==='object'?saved.pickerState:{},setupSessionId:saved.setupSessionId|| (saved.word?saved.sessionId:''),history};
+  }
 }
 function controllerStatus(status,message) {
   linkStatus=status; linkMessage=message;
@@ -6462,23 +7221,32 @@ function handleControllerMessage(message) {
       if(retryAutomatic){for(const id of autoRetryAfterEnd)autoAttempted.delete(id);autoRetryAfterEnd.clear();}
       // A team can be removed while its automatic award is in flight. Retry
       // only that rejected answer when the same team identity is restored.
-      if(!incoming.endedAt)for(const [guessId,teamId] of autoRetryAfterRoster){
-        if(incoming.teams.some(team=>team.id===teamId)){autoAttempted.delete(guessId);autoRetryAfterRoster.delete(guessId);retryAutomatic=true;}
+      if(!incoming.endedAt)for(const [guessId,target] of autoRetryAfterRoster){
+        const type=typeof target==='string'?'team':target.type,id=typeof target==='string'?target:target.id;
+        if((type==='person'?incoming.people:incoming.teams).some(item=>item.id===id)){autoAttempted.delete(guessId);autoRetryAfterRoster.delete(guessId);retryAutomatic=true;}
       }
       remoteState=incoming;
+      const result=message.lastResult;
+      if(result&&typeof result==='object'&&typeof result.name==='string'&&typeof result.roundId==='string'&&typeof result.eventId==='string'&&Number.isFinite(result.points)){
+        let displayUntil=performance.now()+Math.max(0,Math.min(4000,Number(result.displayMs)||0));
+        if(remoteLastResult?.eventId===result.eventId)displayUntil=Math.min(displayUntil,remoteLastResult.displayUntil);
+        remoteLastResult={...result,displayUntil};
+      }else remoteLastResult=null;
+      remoteRestorePromptFrom=typeof message.restorePromptFrom==='string'?message.restorePromptFrom:'';
+      remotePresence=Array.isArray(message.presence)?message.presence.slice(0,500):[];remoteAnonymousCount=Number.isSafeInteger(message.anonymousCount)?Math.max(0,message.anonymousCount):0;
       remoteClock={remainingMs:incomingClock.remainingMs,running:incomingClock.running,scoringElapsedMs:Number.isFinite(incomingClock.scoringElapsedMs)&&incomingClock.scoringElapsedMs>=0?incomingClock.scoringElapsedMs:0,scoringRunning:incomingClock.scoringRunning===true&&!incoming.endedAt&&!incoming.round.winner,scoringStarted:incomingClock.scoringStarted===true,receivedAt:performance.now()};
       controllerAwaitingState=false;
       prepareSecretForRound();resumeControllerCommand();renderController();
       if(retryAutomatic)queueMicrotask(maybeAutoJudge);
     } catch(error) { toast(`진행 정보를 읽지 못했어요. ${error.message}`); }
   } else if(message.kind==='guesses' && remoteState && message.sessionId===remoteState.sessionId && message.roundId===remoteState.round.id) {
-    remoteGuesses=Array.isArray(message.items)?message.items.filter(g=>g&&typeof g.id==='string'&&typeof g.teamId==='string'&&typeof g.text==='string'&&g.text.length<=80&&remoteState.teams.some(t=>t.id===g.teamId)).slice(0,1000):[];renderGuessList();maybeAutoJudge();
+    remoteGuesses=Array.isArray(message.items)?message.items.filter(g=>g&&typeof g.id==='string'&&typeof g.text==='string'&&g.text.length<=80&&guessTarget(g,remoteState)).slice(0,1000):[];renderGuessList();maybeAutoJudge();
   } else if(message.kind==='ack' && pendingCommand?.requestId===message.requestId) {
     const command=pendingCommand; pendingCommand=null; clearTimeout(requestTimer);requestTimer=null;
     if(message.ok===true) { if(command.after) command.after(message); }
     else {
-      if(message.code==='GAME_ENDED'&&command.message?.action==='award'&&command.message.guessId&&autoAttempted.has(command.message.guessId))autoRetryAfterEnd.add(command.message.guessId);
-      if(message.code==='MISSING_TARGET'&&command.message?.action==='award'&&command.message.targetType==='team'&&command.message.guessId&&autoAttempted.has(command.message.guessId))autoRetryAfterRoster.set(command.message.guessId,command.message.targetId);
+      if(message.code==='GAME_ENDED'&&['award','award-next'].includes(command.message?.action)&&command.message.guessId&&autoAttempted.has(command.message.guessId))autoRetryAfterEnd.add(command.message.guessId);
+      if(message.code==='MISSING_TARGET'&&['award','award-next'].includes(command.message?.action)&&['team','person'].includes(command.message.targetType)&&command.message.guessId&&autoAttempted.has(command.message.guessId))autoRetryAfterRoster.set(command.message.guessId,{type:command.message.targetType,id:command.message.targetId});
       toast(typeof message.error==='string'?message.error:'컴퓨터가 요청을 처리하지 못했습니다.');
     }
     renderController();queueMicrotask(maybeAutoJudge);
@@ -6500,27 +7268,75 @@ function renderController() {
   if(ended)hideSecret();
   $('#controller-round').textContent=String(remoteState.round.number).padStart(2,'0');
   $('#controller-points').textContent='빠를수록 높은 점수';
-  $('#word-source-note').textContent=`현재 제시어: ${secret.source||'준비 중'} · ${secretVisible?'30초 뒤 자동으로 가려집니다.':'제시어 보기 버튼으로 확인하세요.'}`;
+  $('#word-source-note').textContent=secret.word?`출처: ${secret.source||'준비 중'} · ${secretVisible?'30초 뒤 자동으로 가려집니다.':'제시어 보기로 확인하세요.'}`:'먼저 제시어 설정에서 출제 범위와 내 단어를 골라 주세요.';
+  $('#prompt-range-label').textContent=promptRangeLabel();
+  $('#prompt-setup-note').textContent=secret.setupSessionId===remoteState.sessionId?'선택한 범위로 이어서 출제합니다. 설정은 언제든 바꿀 수 있어요.':'시작 전에 제시어 설정을 저장해 주세요.';
   $$('#controller-view [data-action="target-tab"]').forEach(b=>{b.classList.toggle('active',b.dataset.type===targetTab);b.setAttribute('aria-pressed',String(b.dataset.type===targetTab));});
   $('#controller-targets').innerHTML=targetButtons(remoteState,targetTab,true);
   const winner=remoteState.round.winner;
-  $('#controller-winner').classList.toggle('hidden',!winner);
-  $('#controller-winner').textContent=winner?`${winner.name} 정답! +${winner.points}점이 컴퓨터에 반영되었습니다.`:'';
-  $('#winner-instruction').textContent=ended?'게임이 종료되었습니다. 최종 순위를 확인해 주세요.':pendingCommand?'컴퓨터에 반영하고 있습니다…':winner?'다음 문제로 넘어가거나 정답자 선택을 취소할 수 있어요.':'맞힌 사람이나 반을 누르면 걸린 시간에 맞는 점수가 자동 반영됩니다.';
-  $('#controller-undo-winner').disabled=ended||!winner||!link?.connected||Boolean(pendingCommand);
+  $('#winner-instruction').textContent=ended?'게임이 종료되었습니다. 최종 순위를 확인해 주세요.':pendingCommand?'컴퓨터에 반영하고 있습니다…':winner?'다음 문제로 넘어가거나 정답자 선택을 취소할 수 있어요.':!remoteState.round.scoring.started?'새 제시어를 확인하고 첫 그림을 그려 주세요. 그때부터 점수 시간이 시작됩니다.':'정답자를 누르면 점수를 더하고 바로 다음 문제를 준비합니다.';
   $('#controller-next').disabled=ended||!link?.connected||Boolean(pendingCommand);
   $('#reveal-button').disabled=ended||!secret.word||!link?.connected;
   $$('#controller-view [data-action="word-settings"], #controller-view [data-action="end-game"]').forEach(el=>{el.disabled=ended||!link?.connected||Boolean(pendingCommand);});
-  renderClock();renderGuessList();
+  renderClock();renderGuessList();renderPresence('controller',remotePresence,remoteAnonymousCount);
 }
 function targetButtons(current,type,remote=false) {
   const rows=type==='team'?current.teams:current.people;
   if(!rows.length) return '<p class="help-text">컴퓨터의 참가자 · 설정에서 개인 참가자를 등록해 주세요.</p>';
-  const locked=Boolean(current.endedAt)||Boolean(current.round.winner)||(remote&&(!link?.connected||Boolean(pendingCommand)||!secret.word));
+  const locked=Boolean(current.endedAt)||Boolean(current.round.winner)||!current.round.scoring.started||(remote&&(!link?.connected||Boolean(pendingCommand)||!secret.word));
   return rows.map(row=>{const team=type==='team'?row:current.teams.find(t=>t.id===row.teamId);const winner=current.round.winner?.id===row.id&&current.round.winner?.type===type;return `<button class="target-button ${winner?'winner':''}" data-action="award" data-type="${type}" data-id="${esc(row.id)}" ${locked?'disabled':''}><span class="team-dot" style="--team-color:${team?.color||'#748299'}"></span><strong>${esc(row.name)}</strong><small>${type==='person'?esc(team?.name||'소속 없음')+' · ':''}누적 ${scoreOf(current,type,row.id)}점</small></button>`;}).join('');
 }
 
-function updateAudienceCount(){if($('#audience-count'))$('#audience-count').textContent=String(link?.audience?.length||0);}
+function presenceSnapshot(){
+  const presence=participants.publicPresence(state),guests=link?.audience||[];
+  let anonymousCount=0;
+  for(const peer of guests){
+    if(participants.memberForPeer(peer.peerId,state))continue;
+    const team=peer.role==='team'?state.teams.find(t=>t.id===peer.teamId):null;
+    if(team)presence.push({id:`legacy-${team.id}`,type:'team',name:team.name,teamId:team.id,teamName:team.name,online:true,targetType:'team',targetId:team.id});
+    else anonymousCount++;
+  }
+  return {presence,anonymousCount};
+}
+function renderPresence(prefix,list,anonymousCount=0){
+  const panel=$(`#${prefix}-presence`),body=$(`#${prefix}-presence-list`),summary=$(`#${prefix}-presence-summary`);
+  if(!panel||!body||!summary)return;
+  const safe=Array.isArray(list)?list.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string'&&['team','person','spectator'].includes(p.type)):[];
+  const online=safe.filter(p=>p.online),offline=safe.filter(p=>!p.online);
+  const key=JSON.stringify([safe.map(p=>[p.id,p.name,p.type,p.teamName,p.online,p.targetId]),anonymousCount]);
+  if(presenceRenderKeys.get(prefix)===key)return;presenceRenderKeys.set(prefix,key);
+  summary.textContent=`이름 확인 ${online.length} · 연결 끊김 ${offline.length}${anonymousCount?` · 이름 입력 중 ${anonymousCount}`:''}`;
+  body.innerHTML=[...online,...offline].map(p=>`<div class="presence-chip ${p.online?'is-online':'is-offline'}"><span class="presence-dot" aria-hidden="true"></span><div><strong>${esc(p.name)}</strong><small>${p.type==='team'?'반 · 팀':p.type==='person'?'개인':'참관'}${p.teamName&&p.teamName!==p.name?` · ${esc(p.teamName)}`:''} · ${p.online?'접속 중':'연결 끊김'}${p.type!=='spectator'&&!p.targetId?' · 점수 명단에서 제외됨':''}</small></div></div>`).join('')+(anonymousCount?`<p class="help-text presence-anonymous">${anonymousCount}개 기기가 참가 이름을 입력하고 있어요.</p>`:'');
+  if(!safe.length&&!anonymousCount)body.innerHTML='<p class="help-text">참가 주소를 공유하면 여기에 이름과 연결 상태가 표시됩니다.</p>';
+}
+function updateAudienceCount(){
+  if($('#audience-count'))$('#audience-count').textContent=String(link?.audience?.length||0);
+  if(!isController&&!isAudience){const view=presenceSnapshot();renderPresence('board',view.presence,view.anonymousCount);}
+}
+function handleParticipation(message,peer){
+  if(typeof message.requestId!=='string'||!/^[-\w]{1,180}$/.test(message.requestId))return;
+  let ack;
+  try{
+    const requestKey=`${message.token}:${message.requestId}`,fingerprint=JSON.stringify(message.profile),prior=participationRequests.get(requestKey);
+    if(prior&&prior!==fingerprint)throw new Error('이미 사용한 참가 요청 번호입니다. 다시 참가해 주세요.');
+    if(prior&&participationLatest.get(message.token)!==message.requestId)throw new Error('이후에 저장한 참가 정보가 있습니다. 현재 이름을 확인해 주세요.');
+    const now=Date.now();
+    if(!prior&&now-(participationTimes.get(peer.peerId)||0)<750)throw new Error('참가 정보를 확인하고 있습니다. 잠시 후 다시 눌러 주세요.');
+    const result=participants.register(state,peer.peerId,{token:message.token,profile:message.profile});
+    participationRequests.set(requestKey,fingerprint);if(participationRequests.size>500)participationRequests.delete(participationRequests.keys().next().value);
+    participationTimes.set(peer.peerId,now);participationLatest.set(message.token,message.requestId);
+    if(result.changed){state=result.state;changed();sendGuesses();}
+    ack={kind:'participate-ack',requestId:message.requestId,ok:true,participant:result.participant,message:'참가했습니다. 이름과 점수가 진행 화면에 표시됩니다.'};
+    if(result.previousPeerId)link.sendTo(result.previousPeerId,{kind:'participation-replaced',message:'같은 참가 정보로 다른 화면에서 연결했습니다. 이 화면에서는 다시 참가해 주세요.'});
+    updateAudienceCount();sendBoardState();
+  }catch(error){ack={kind:'participate-ack',requestId:message.requestId,ok:false,message:error.message||'참가 정보를 확인해 주세요.'};}
+  link.sendTo(peer.peerId,ack);
+}
+function guessTarget(guess,current){
+  const type=guess?.targetType==='person'?'person':'team',id=guess?.targetId||guess?.teamId;
+  const item=(type==='person'?current.people:current.teams).find(item=>item.id===id);
+  return item?{type,id,name:item.name}:null;
+}
 function wireStroke(stroke,maxPoints=600){
   const points=stroke.points;
   const step=Math.max(1,Math.ceil(points.length/maxPoints));
@@ -6539,15 +7355,22 @@ function broadcastDrawingChange(){
   }
   previousDrawing=strokes;
 }
-function sendGuesses(){if(!isController&&!isAudience&&link?.connected)link.send({kind:'guesses',sessionId:state.sessionId,roundId:state.round.id,items:guesses.map(g=>({id:g.id,roundId:g.roundId,teamId:g.teamId,text:g.text,buzz:g.buzz,at:g.at,elapsedMs:g.elapsedMs,arrivalSeq:g.arrivalSeq}))});}
+function sendGuesses(){if(!isController&&!isAudience&&link?.connected)link.send({kind:'guesses',sessionId:state.sessionId,roundId:state.round.id,items:guesses.map(g=>({id:g.id,roundId:g.roundId,teamId:g.teamId,targetType:g.targetType,targetId:g.targetId,participantName:g.participantName,text:g.text,buzz:g.buzz,at:g.at,elapsedMs:g.elapsedMs,arrivalSeq:g.arrivalSeq}))});}
 function handleAudienceMessage(message,peer){
-  if(message?.kind==='drawing-signal'&&['spectator','team'].includes(peer?.role)){fastDrawings.get(peer.peerId)?.receiveSignal(message);return;}
-  if(message?.kind==='sync'&&['spectator','team'].includes(peer?.role)){
+  if(!peer?.peerId||!message)return;
+  participants.touch(peer.peerId);
+  if(message.kind==='participate'){handleParticipation(message,peer);return;}
+  if(message.kind==='presence')return;
+  if(message.kind==='drawing-signal'&&['spectator','team'].includes(peer.role)){fastDrawings.get(peer.peerId)?.receiveSignal(message);return;}
+  if(message.kind==='sync'&&['spectator','team'].includes(peer.role)){
     const now=performance.now();if(now-(audienceSyncTimes.get(peer.peerId)??-Infinity)<1000)return;
     audienceSyncTimes.set(peer.peerId,now);sendBoardState(peer.peerId);sendDrawingSnapshot(peer.peerId);return;
   }
-  if(peer.role!=='team'||!message||message.kind!=='guess'||typeof message.requestId!=='string'||!/^[\w-]{1,180}$/.test(message.requestId))return;
-  const key=`${peer.peerId}:${message.requestId}`,fingerprint=JSON.stringify([message.sessionId,message.roundId,message.text,message.buzz]);
+  if(message.kind!=='guess'||typeof message.requestId!=='string'||!/^[-\w]{1,180}$/.test(message.requestId))return;
+  const member=participants.memberForPeer(peer.peerId,state);
+  const target=participants.targetForPeer(peer.peerId,state)||(!member&&peer.role==='team'&&state.teams.some(t=>t.id===peer.teamId)?{type:'team',id:peer.teamId,participantId:`legacy-${peer.teamId}`,name:state.teams.find(t=>t.id===peer.teamId).name}:null);
+  if(!target){link.sendTo(peer.peerId,{kind:'guess-ack',requestId:message.requestId,ok:false,message:'먼저 반 · 팀 또는 개인으로 이름을 등록해 주세요.'});return;}
+  const key=`${target.participantId}:${message.requestId}`,fingerprint=JSON.stringify([message.sessionId,message.roundId,message.text,message.buzz]);
   const prior=guessRequests.get(key);
   if(prior){link.sendTo(peer.peerId,prior.fingerprint===fingerprint?prior.ack:{kind:'guess-ack',requestId:message.requestId,ok:false,message:'이미 사용한 요청 번호입니다.'});return;}
   let ack;
@@ -6557,14 +7380,14 @@ function handleAudienceMessage(message,peer){
     if(state.round.winner)throw new Error('이번 문제는 정답자가 정해졌습니다. 다음 문제를 기다려 주세요.');
     if(!state.round.scoring?.started)throw new Error('아직 문제가 시작되지 않았습니다. 첫 그림을 기다려 주세요.');
     if(!isScoringRunning())throw new Error('진행자가 문제를 잠시 멈췄습니다. 다시 시작한 뒤 답을 보내 주세요.');
-    if(!state.teams.some(t=>t.id===peer.teamId))throw new Error('참가 반을 찾을 수 없습니다. 진행자에게 알려 주세요.');
     if(typeof message.text!=='string'||message.text.length>80||typeof message.buzz!=='boolean')throw new Error('답은 80자 이내로 입력해 주세요.');
     const text=message.text.trim();if(!text&&!message.buzz)throw new Error('답을 입력해 주세요.');
-    if(Date.now()-(teamGuessTimes.get(peer.teamId)||0)<2000)throw new Error('방금 답을 제출했습니다. 잠시 뒤 다시 제출해 주세요.');
+    const targetKey=`${target.type}:${target.id}`;
+    if(Date.now()-(teamGuessTimes.get(targetKey)||0)<2000)throw new Error('방금 답을 제출했습니다. 잠시 뒤 다시 제출해 주세요.');
     if(guesses.length>=1000)throw new Error('이번 문제의 답 제출 한도에 도달했습니다. 진행자에게 알려 주세요.');
     const receivedAt=Date.now();
-    const item={id:message.requestId,roundId:state.round.id,teamId:peer.teamId,text,buzz:message.buzz,at:receivedAt,elapsedMs:scoringElapsedMs(state,receivedAt),arrivalSeq:++guessSequence};
-    guesses=[...guesses,item];teamGuessTimes.set(peer.teamId,item.at);
+    const item={id:makeDrawId('guess'),roundId:state.round.id,teamId:target.type==='team'?target.id:'',targetType:target.type,targetId:target.id,participantName:target.name,text,buzz:message.buzz,at:receivedAt,elapsedMs:scoringElapsedMs(state,receivedAt),arrivalSeq:++guessSequence};
+    guesses=[...guesses,item];teamGuessTimes.set(targetKey,item.at);
     ack={kind:'guess-ack',requestId:message.requestId,ok:true,message:message.buzz?'정답 도전을 알렸습니다. 진행자의 판정을 기다려 주세요.':'답을 제출했습니다. 처음 도착한 일치 답안이 자동으로 정답 처리됩니다.'};
     sendGuesses();
   }catch(error){ack={kind:'guess-ack',requestId:message.requestId,ok:false,message:error.message};}
@@ -6573,18 +7396,19 @@ function handleAudienceMessage(message,peer){
 }
 function renderGuessList(){
   if(!isController||!remoteState)return;
-  const byTeam=new Map();for(const guess of remoteGuesses.filter(g=>g.roundId===remoteState.round.id))byTeam.set(guess.teamId,guess);
-  const list=[...byTeam.values()].sort((a,b)=>a.arrivalSeq-b.arrivalSeq);
+  const byTarget=new Map();for(const guess of remoteGuesses.filter(g=>g.roundId===remoteState.round.id)){const target=guessTarget(guess,remoteState);if(target)byTarget.set(`${target.type}:${target.id}`,guess);}
+  const list=[...byTarget.values()].sort((a,b)=>a.arrivalSeq-b.arrivalSeq);
   $('#guess-card').classList.toggle('hidden',!list.length);
-  $('#guess-list').innerHTML=list.map((g,i)=>{const team=remoteState.teams.find(t=>t.id===g.teamId);const points=Number.isFinite(g.elapsedMs)&&g.elapsedMs>=0?scoreForElapsed(g.elapsedMs):displayedPoints();return `<div class="participant-row"><span class="score-rank">${i+1}</span><div style="flex:1;min-width:0"><strong>${esc(team?.name||'참가 반')}</strong><p style="margin:4px 0;overflow-wrap:anywhere">${g.buzz&&!g.text?'정답 도전!':esc(g.text)}</p><small>접수 시점 ${points}점</small></div>${button('award','정답 처리','primary',`data-type="team" data-id="${esc(g.teamId)}" data-guess-id="${esc(g.id)}" ${remoteState.endedAt||remoteState.round.winner||pendingCommand?'disabled':''}`)}</div>`;}).join('');
+  $('#guess-list').innerHTML=list.map((g,i)=>{const target=guessTarget(g,remoteState);const points=Number.isFinite(g.elapsedMs)&&g.elapsedMs>=0?scoreForElapsed(g.elapsedMs):displayedPoints();return `<div class="participant-row"><span class="score-rank">${i+1}</span><div style="flex:1;min-width:0"><strong>${esc(target.name)}</strong>${g.participantName&&g.participantName!==target.name?`<small> · ${esc(g.participantName)}</small>`:''}<p style="margin:4px 0;overflow-wrap:anywhere">${g.buzz&&!g.text?'정답 도전!':esc(g.text)}</p><small>${target.type==='person'?'개인':'반 · 팀'} · 접수 시점 ${points}점</small></div>${button('award','정답 처리','primary',`data-type="${target.type}" data-id="${esc(target.id)}" data-guess-id="${esc(g.id)}" ${remoteState.endedAt||remoteState.round.winner||pendingCommand?'disabled':''}`)}</div>`;}).join('');
 }
 function maybeAutoJudge(){
   if(!isController||!link?.connected||!remoteState||remoteState.endedAt||pendingCommand||remoteState.round.winner||autoJudgePausedRound===remoteState.round.id)return;
   if(secret.roundId!==remoteState.round.id||!secret.word)return;
-  const first=earliestCorrectGuess(remoteGuesses.filter(g=>remoteState.teams.some(t=>t.id===g.teamId)),secret.word,remoteState.round.id);
+  const first=earliestCorrectGuess(remoteGuesses.filter(g=>guessTarget(g,remoteState)),secret.word,remoteState.round.id);
   if(!first||autoAttempted.has(first.id))return;
+  const target=guessTarget(first,remoteState);
   autoAttempted.add(first.id);hideSecret();
-  sendCommand('award',{targetType:'team',targetId:first.teamId,guessId:first.id},()=>toast(`${remoteState.teams.find(t=>t.id===first.teamId)?.name||'참가 반'}의 첫 일치 답안을 접수 시점의 점수로 처리했습니다.`));
+  sendCommand('award-next',{targetType:target.type,targetId:target.id,guessId:first.id},()=>toast(`${target.name} 정답! 점수를 더하고 다음 문제를 준비했습니다.`));
 }
 function audienceURL(value='join'){
   const url=new URL(location.href);url.search='';url.searchParams.set('v',LINK_VERSION);
@@ -6593,19 +7417,19 @@ function audienceURL(value='join'){
 }
 async function copyRoomInvite(){
   if(!canInviteDevices()){toast('참가 주소를 준비 중입니다. 잠시 뒤 다시 눌러 주세요.');return;}
-  try{await navigator.clipboard.writeText(audienceURL());toast('참가 주소를 복사했습니다. 다른 반에서 열고 우리 반만 고르면 바로 참가합니다.');}
+  try{await navigator.clipboard.writeText(audienceURL());toast('참가 주소를 복사했습니다. 주소를 열고 참가 방식과 이름을 입력하면 바로 참가합니다.');}
   catch{showInviteDialog();$('#invite-url').select();toast('선택된 주소를 복사해 주세요.');}
 }
 function showInviteDialog(selected='join'){
   if(!canInviteDevices()){showPairDialog();return;}
   const guests=link.audience||[];
   openDialog('주소 하나로 함께하기',`
-    <p class="notice">이 주소를 공유하면 <strong>현재 그림이 바로 열립니다.</strong> 다른 반에서는 <strong>우리 반만 선택</strong>하면 답안을 보낼 수 있습니다. 컴퓨터의 별도 승인은 필요 없습니다.</p>
+    <p class="notice">이 주소를 공유하면 <strong>현재 그림이 바로 열립니다.</strong> 다른 반에서는 <strong>반 · 팀 또는 개인을 고르고 이름을 입력</strong>하면 바로 답안을 보낼 수 있습니다. 컴퓨터의 별도 승인은 필요 없습니다.</p>
     <div class="invite-role-heading"><label class="field-label" for="invite-role">공유할 주소</label>${button('add-teams',`${icon('plus')}반 · 팀 추가`,'secondary small','data-return-to="invite"')}</div>
-    <select class="input" id="invite-role"><option value="join">모든 반 공통 · 열어서 우리 반 선택</option><option value="watch">그림과 점수 먼저 보기</option>${state.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} · 바로 참가</option>`).join('')}</select>
+    <select class="input" id="invite-role"><option value="join">공통 참가 주소 · 이름 입력 후 참가</option><option value="watch">그림과 점수 먼저 보기</option>${state.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)} · 반 선택이 미리 된 참가 주소</option>`).join('')}</select>
     <div class="qr-box" id="invite-qr" style="margin:18px auto"></div><input class="input join-link" id="invite-url" aria-label="공유할 참가 주소" readonly>
-    <p class="help-text">특정 반을 고르면 그 반으로 바로 참가하는 주소를 만들 수 있습니다. 출제자의 제시어와 점수 조작 권한은 공유되지 않습니다.</p>
-    <details><summary>현재 연결된 교실 ${guests.length}개</summary><ul>${guests.length?guests.map(p=>`<li>${p.role==='spectator'?'그림을 보는 교실':esc(state.teams.find(t=>t.id===p.teamId)?.name||'참가 반')}</li>`).join(''):'<li>아직 연결된 교실이 없습니다.</li>'}</ul></details>
+    <p class="help-text">특정 반을 고르면 반 선택이 미리 채워집니다. 개인 참가자는 자기 이름으로 점수를 받습니다. 출제자의 제시어와 점수 조작 권한은 공유되지 않습니다.</p>
+    <p class="help-text">현재 ${guests.length}개 참가 기기 연결 · 이름과 연결 상태는 진행 화면의 <strong>참가 현황</strong>에서 확인합니다.</p>
     <p class="help-text">진행 컴퓨터와 아이패드 화면을 열어 두세요. 진행 컴퓨터를 새로고침하면 새 방 주소가 만들어지므로 새 주소를 공유해 주세요.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('copy-invite','참가 주소 복사','primary')+button('close-dialog','닫기'),'invite');
   $('#invite-role').value=['join','watch'].includes(selected)||state.teams.some(team=>team.id===selected)?selected:'join';
   updateInvite();
@@ -6705,33 +7529,76 @@ function cancelAddTeams() {
 }
 
 function showWordSettings() {
-  if(!isController) return;
+  if(!isController||!remoteState)return;
   hideSecret();
-  const count=WORD_CATEGORIES.reduce((sum,c)=>sum+c.words.length,0);
-  openDialog('제시어 설정',`<form id="word-form" class="word-editor"><div class="notice">기본 제시어 ${count}개를 바로 사용할 수 있어요. 아래 분야와 내 목록 설정은 <strong>다음 문제부터</strong> 적용됩니다.</div><label class="field-label" for="word-category">무작위 출제 범위</label><select class="input" id="word-category" name="category"><option value="all">전체 분야 + 내 제시어</option>${WORD_CATEGORIES.map(c=>`<option value="${c.id}">${esc(c.name)} (${c.words.length}개)</option>`).join('')}<option value="custom">내 제시어만</option></select><label class="field-label" for="custom-words">내 제시어 목록</label><textarea class="input" id="custom-words" name="words" rows="6" maxlength="40000" placeholder="한 줄에 하나씩 입력하세요.&#10;자전거&#10;떡볶이&#10;우리 반 담임 선생님">${esc(wordPrefs.customWords.join('\n'))}</textarea><p class="help-text">줄바꿈 또는 쉼표로 구분합니다. 최대 500개, 한 제시어 80자. 이 아이패드에만 저장됩니다.</p><button class="btn secondary" type="submit">분야 · 목록 저장</button><hr style="border:0;border-top:1px solid var(--line);margin:24px 0"><h3>이번 문제만 직접 지정</h3><label class="field-label" for="direct-word">이번에 그릴 제시어</label><input class="input" id="direct-word" maxlength="80" autocomplete="off" placeholder="예: 우산을 쓴 고양이"><p class="help-text">아래 버튼은 현재 그림과 시간을 다시 준비합니다. 이미 정답자가 정해졌다면 다음 문제에서 사용할 수 있어요.</p><div class="word-toolbar">${button('apply-direct-word','이 제시어로 이번 문제 시작','primary')}${button('reroll-word','목록에서 새 제시어 뽑기')}</div></form>`,button('close-dialog','닫기'),'words');
-  $('#word-category').value=wordPrefs.category;
+  const count=WORD_CATEGORIES.reduce((sum,c)=>sum+c.words.length,0),beforeStart=!remoteState.round.scoring?.started&&!remoteState.round.winner;
+  openDialog(beforeStart?'시작 전 제시어 고르기':'제시어 설정',`<form id="word-form" class="word-editor">
+    <div class="notice"><strong>${WORD_CATEGORIES.length}개 분류 · 기본 제시어 ${count}개</strong><br>${beforeStart?'범위를 고르고 저장하면 이번 문제부터 적용됩니다.':'설정을 저장하면 다음 문제부터 적용됩니다. 진행 중인 문제를 바꾸려면 맨 아래 버튼을 사용하세요.'}</div>
+    <fieldset class="prompt-mode-field"><legend>어떤 단어로 할까요?</legend><div class="prompt-mode-grid">
+      <label class="prompt-mode"><input type="radio" name="promptMode" value="mixed" ${wordPrefs.mode==='mixed'?'checked':''}><strong>기본 + 내 제시어</strong><small>내 단어와 기본 단어를 번갈아</small></label>
+      <label class="prompt-mode"><input type="radio" name="promptMode" value="builtin" ${wordPrefs.mode==='builtin'?'checked':''}><strong>기본 제시어만</strong><small>고른 분류 안에서 랜덤</small></label>
+      <label class="prompt-mode"><input type="radio" name="promptMode" value="custom" ${wordPrefs.mode==='custom'?'checked':''}><strong>내 제시어만</strong><small>직접 넣은 단어만 출제</small></label>
+    </div></fieldset>
+    <fieldset id="prompt-categories" class="prompt-category-field"><legend>분류 선택 <small>여러 개를 골라도 돼요</small></legend>
+      <label class="prompt-category prompt-category-all"><input id="word-all" type="checkbox" name="wordCategory" value="all" ${wordPrefs.categoryIds.includes('all')?'checked':''}><span>전체 랜덤</span><small>모든 분류</small></label>
+      <div class="prompt-category-grid">${WORD_CATEGORIES.map(c=>`<label class="prompt-category"><input type="checkbox" name="wordCategory" value="${c.id}" ${wordPrefs.categoryIds.includes(c.id)?'checked':''}><span>${esc(c.name)}</span><small>${c.words.length}</small></label>`).join('')}</div>
+    </fieldset>
+    <label class="field-label" for="custom-words">내 제시어 추가 <span id="custom-word-count"></span></label>
+    <textarea class="input" id="custom-words" name="words" rows="4" maxlength="40000" placeholder="한 줄에 하나 또는 쉼표로 나누어 입력하세요.&#10;우리 반 담임 선생님&#10;우산을 쓴 고양이">${esc(wordPrefs.customWords.join('\n'))}</textarea>
+    <p class="help-text">최대 500개, 한 제시어 80자. 목록은 이 아이패드에 저장되며 다른 화면으로 전송되지 않습니다.</p>
+    <p class="prompt-selection-note" id="prompt-selection-note" role="status"></p>
+    <button class="btn primary prompt-save" type="submit">${beforeStart||!secret.word?'이 설정으로 제시어 준비':'저장 · 다음 문제부터 적용'}</button>
+    <details class="prompt-direct"><summary>이번 문제의 제시어를 직접 지정하거나 다시 뽑기</summary>
+      <label class="field-label" for="direct-word">이번에 그릴 제시어</label><input class="input" id="direct-word" maxlength="80" autocomplete="off" placeholder="예: 우산을 쓴 고양이">
+      <p class="help-text">현재 그림과 시간이 초기화됩니다. 이미 정답자가 정해졌다면 다음 문제에서 사용할 수 있어요.</p>
+      <div class="word-toolbar">${button('apply-direct-word','직접 쓴 단어로 이번 문제 준비','secondary')}${button('reroll-word','선택한 범위에서 다시 뽑기')}</div>
+    </details>
+  </form>`,button('close-dialog','닫기'),'words');
+  updateWordSettingsUI();
+}
+function wordFormWords(){return [...new Set($('#custom-words').value.split(/[\n,]+/).map(s=>s.normalize('NFC').trim().replace(/\s+/g,' ')).filter(Boolean))];}
+function updateWordSettingsUI(){
+  if(dialog.dataset.kind!=='words')return;
+  const mode=$('input[name="promptMode"]:checked')?.value||'mixed',words=wordFormWords();
+  $('#prompt-categories').disabled=mode==='custom';
+  $('#custom-word-count').textContent=`${words.length}개`;
+  $('#prompt-selection-note').textContent=mode==='custom'?'내 목록에서만 출제합니다. 한 바퀴를 다 돌면 새 순서로 이어집니다.':mode==='builtin'?'고른 분류의 기본 제시어만 출제합니다. 내 단어를 쓰려면 위에서 기본 + 내 제시어 또는 내 제시어만을 고르세요.':words.length?'내 제시어 → 기본 제시어 → 내 제시어 순서로 번갈아 나옵니다. 내 목록을 바꾸면 다음 출제는 내 단어부터 시작합니다.':'현재 내 제시어가 없어 기본 단어로 출제합니다. 내 단어를 추가하면 번갈아 나옵니다.';
 }
 function saveWordPreferences() {
-  const category=$('#word-category').value;
-  const customWords=[...new Set($('#custom-words').value.split(/[\n,]+/).map(s=>s.trim()).filter(Boolean))];
-  if(customWords.length>500 || customWords.some(w=>w.length>80)) throw new Error('제시어는 500개 이하, 각각 80자 이하로 입력해 주세요.');
-  if(category==='custom'&&!customWords.length) throw new Error('내 제시어 목록을 먼저 입력해 주세요.');
-  wordPrefs={category,customWords};
-  if(!writeJSON(WORD_STORE,wordPrefs)) toast('저장 공간이 부족해 이번 접속 중에만 사용할 수 있습니다.');
+  const mode=$('input[name="promptMode"]:checked')?.value||'mixed',categoryIds=$$('input[name="wordCategory"]:checked').map(el=>el.value),customWords=wordFormWords();
+  if(customWords.length>500||customWords.some(w=>w.length>80))throw new Error('제시어는 500개 이하, 각각 80자 이하로 입력해 주세요.');
+  if(mode==='custom'&&!customWords.length)throw new Error('내 제시어를 먼저 입력해 주세요.');
+  if(mode!=='custom'&&!categoryIds.length)throw new Error('분류를 하나 이상 고르거나 전체 랜덤을 눌러 주세요.');
+  wordPrefs=normalizePromptSettings({mode,categoryIds,customWords});
+  if(!writeJSON(WORD_STORE,wordPrefs))toast('저장 공간이 부족해 이번 접속 중에만 사용할 수 있습니다.');
   return true;
 }
-function replacePrompt(direct) {
-  if(!remoteState || remoteState.round.winner) throw new Error('다음 문제로 넘어간 뒤 제시어를 지정해 주세요.');
+function saveAndPrepareWords(){
+  if(pendingCommand)throw new Error('컴퓨터의 응답을 기다린 뒤 제시어 설정을 저장해 주세요.');
+  if(remoteRestorePromptFrom&&!secret.word)throw new Error('이전 제시어를 복원하지 못했습니다. 아래 이번 문제 직접 지정에서 제시어를 입력해 주세요.');
   saveWordPreferences();
-  const word=direct?$('#direct-word').value.trim():chooseWord();
-  if(!word) throw new Error('이번에 사용할 제시어를 입력해 주세요.');
+  if(!remoteState.round.winner&&(!remoteState.round.scoring?.started||!secret.word)){
+    if(remoteState.round.scoring?.started){replacePrompt(false);return;}
+    secret.setupSessionId=remoteState.sessionId;secret.word='';secret.roundId='';remoteReadyRound='';
+    closeDialog();prepareSecretForRound();renderController();toast('제시어를 준비했습니다. 제시어 보기를 누른 뒤 그림을 시작하세요.');
+  }else{closeDialog();renderController();toast('저장했습니다. 다음 문제부터 새 출제 범위를 사용합니다.');}
+}
+function replacePrompt(direct) {
+  if(!remoteState||remoteState.round.winner)throw new Error('다음 문제로 넘어간 뒤 제시어를 지정해 주세요.');
+  if(pendingCommand)throw new Error('컴퓨터의 응답을 기다린 뒤 다시 눌러 주세요.');
+  saveWordPreferences();
+  const result=direct?null:pickSecretPrompt(wordPrefs,secret.pickerState||{});
+  const word=direct?$('#direct-word').value.normalize('NFC').trim():result.word;
+  if(!word)throw new Error('이번에 사용할 제시어를 입력해 주세요.');
   const requestSession=remoteState.sessionId;
-  // The text stays in this closure. Only the action is sent to the board.
+  // The secret remains only in this iPad closure; the host receives no word.
   sendCommand('replace-prompt',{},ack=>{
-    if(remoteState.sessionId!==requestSession||remoteState.round.id!==ack.roundId) return;
-    secret.word=word; secret.source=direct?'직접 지정':categoryName(wordPrefs.category);
-    if(!secret.used.includes(word)) secret.used.push(word);
-    saveSecret(); hideSecret(); closeDialog(); renderController(); toast('이번 제시어를 준비했습니다. 제시어 보기로 확인해 주세요.');
+    if(remoteState.sessionId!==requestSession||remoteState.round.id!==ack.roundId)return;
+    rememberPrivatePrompt();
+    secret.word=word;secret.source=direct?'직접 지정':categoryName(result.categoryId);secret.roundId=ack.roundId;secret.setupSessionId=requestSession;
+    secret.pickerState=result?result.state:{...(secret.pickerState||{}),lastWord:word};
+    if(!secret.used.includes(word))secret.used.push(word);
+    remoteReadyRound='';saveSecret();hideSecret();closeDialog();prepareSecretForRound();renderController();toast('이번 제시어를 준비했습니다. 제시어 보기로 확인해 주세요.');
   });
 }
 function teamOptions(selected='',teams=state.teams) { return `<option value="">소속 없음</option>${teams.map(t=>`<option value="${esc(t.id)}" ${selected===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}`; }
@@ -6874,16 +7741,28 @@ function importRoster() {
   changed(); showRoster(); toast('인물퀴즈 명단을 가져왔습니다. 점수는 그림퀴즈에서 따로 기록합니다.');
 }
 function showManualWinner(type=scoreTab) {
-  openDialog('정답자를 선택해 주세요',`<div class="segment-control">${button('manual-target-tab','팀 · 반',type==='team'?'primary':'secondary','data-type="team"')}${button('manual-target-tab','개인',type==='person'?'primary':'secondary','data-type="person"')}</div><div class="target-grid">${targetButtons(state,type)}</div><p class="help-text">${SCORE_RULE}. 정답자를 누르는 시점의 점수가 자동으로 더해집니다.</p>`,button('close-dialog','닫기'),'manual');
+  openDialog('정답자를 선택해 주세요',`<div class="segment-control">${button('manual-target-tab','팀 · 반',type==='team'?'primary':'secondary','data-type="team"')}${button('manual-target-tab','개인',type==='person'?'primary':'secondary','data-type="person"')}</div><div class="target-grid">${targetButtons(state,type)}</div><p class="help-text">${SCORE_RULE}. 정답자를 누르는 시점의 점수를 더하고 다음 문제로 넘어갑니다.</p>`,button('close-dialog','닫기'),'manual');
 }
-async function saveDrawingPNG() {
+async function saveDrawingPNG(previous=false) {
   if(!draw||isController||isAudience)return;
-  const blob=await draw.exportPNG();
+  let blob,roundNumber=state.round.number;
+  if(previous){
+    const saved=lastCompletedDrawing;
+    if(!saved?.strokes?.length)throw new Error('저장할 직전 그림이 없습니다.');
+    roundNumber=saved.roundNumber;
+    const canvas=document.createElement('canvas'),rect=draw.canvas.getBoundingClientRect();
+    const width=1280,height=Math.max(400,Math.min(1600,Math.round(width*(rect.height/(rect.width||width)||0.625))));
+    canvas.style.cssText=`position:fixed;left:-10000px;top:0;width:${width}px;height:${height}px;visibility:hidden;pointer-events:none`;
+    canvas.setAttribute('aria-hidden','true');document.body.append(canvas);
+    let savedBoard;
+    try{savedBoard=new DrawingBoard(canvas);savedBoard.setReadOnly(true);savedBoard.load(saved.strokes);blob=await savedBoard.exportPNG();}
+    finally{savedBoard?.destroy();canvas.remove();}
+  }else blob=await draw.exportPNG();
   if(!blob)throw new Error('그림 파일을 만들지 못했습니다. 다시 시도해 주세요.');
   const date=new Date(),stamp=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
   const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=`그림퀴즈_${stamp}_${String(state.round.number).padStart(2,'0')}번.png`;a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),30000);toast('현재 그림을 PNG 파일로 저장합니다.');
+  a.href=url;a.download=`그림퀴즈_${stamp}_${String(roundNumber).padStart(2,'0')}번.png`;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);toast(`${previous?'직전':'현재'} 그림을 PNG 파일로 저장합니다.`);
 }
 function exportScores() {
   const cell=value=>{let t=String(value);if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
@@ -6893,7 +7772,7 @@ function exportScores() {
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='그림퀴즈_누적점수.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function showHelp() {
-  openDialog('그려볼까요? 사용 안내',`<ol class="setup-steps"><li><strong>컴퓨터에서 준비:</strong> 참가자 · 설정에서 팀·반과 개인 이름, 제한 시간을 정합니다. 점수판에서 팀·반 또는 개인을 고르고 이름을 입력한 뒤 추가하기를 누르면 바로 등록됩니다. 각 이름 옆 지우기로 빼고 지운 항목에서 복구할 수 있습니다.</li><li><strong>아이패드 연결:</strong> 컴퓨터의 아이패드 연결 버튼을 누르고 QR 코드를 스캔합니다. 두 기기의 6자리 번호가 같으면 컴퓨터에서 연결을 허용합니다.</li><li><strong>다른 반과 함께:</strong> 참가 주소 복사를 눌러 공유하세요. 다른 반은 주소를 열고 우리 반을 선택하면 바로 참가합니다. 특정 반 주소를 공유하면 선택도 필요 없습니다.</li><li><strong>제시어 확인:</strong> 아이패드에서 제시어 보기를 누릅니다. 제시어 설정에서 분야, 내 제시어 목록, 이번 문제를 직접 지정할 수 있습니다.</li><li><strong>그림과 정답:</strong> 전자칠판에 첫 선을 그리거나 문제 시작을 누르면 점수 시간이 시작됩니다. 정답이 나오면 아이패드에서 맞힌 개인이나 팀을 선택하세요. 100점부터 10초마다 10점씩 줄어들며 최소 10점이 자동으로 더해집니다. 잠시 멈춤을 누르면 시간과 점수 감소가 함께 멈춥니다.</li><li><strong>색과 저장:</strong> 기본 16색이나 직접 고른 색을 사용합니다. 오른쪽 버튼은 누르는 동안 지우개로 쓰며, PNG 저장으로 흰 배경 그림 파일을 받습니다.</li><li><strong>게임 종료:</strong> 최종 순위와 시상 화면을 모두에게 표시합니다. 게임 계속하기로 돌아오거나 명단을 유지한 새 게임을 시작할 수 있습니다.</li><li><strong>다음 문제:</strong> 잘못 고른 정답자는 취소할 수 있습니다. 다음 문제로 넘어가면 그림과 시간이 새로 준비됩니다.</li></ol><div class="notice">컴퓨터 화면을 전자칠판에 복제해도 제시어는 나오지 않습니다. 아이패드 자체는 화면 공유하지 마세요. 제시어는 30초 뒤, 앱 전환·화면 잠금·연결 끊김 때 자동으로 가려집니다.</div><p class="help-text">${esc(CONNECTION_HELP)} 컴퓨터 그림판과 수동 점수 기능은 연결 없이도 사용할 수 있습니다.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('close-dialog','알겠어요','primary'),'help');
+  openDialog('그려볼까요? 사용 안내',`<ol class="setup-steps"><li><strong>컴퓨터에서 준비:</strong> 참가자 · 설정에서 팀·반과 개인 이름, 제한 시간을 정합니다. 점수판에서 팀·반 또는 개인을 고르고 이름을 입력한 뒤 추가하기를 누르면 바로 등록됩니다. 각 이름 옆 지우기로 빼고 지운 항목에서 복구할 수 있습니다.</li><li><strong>아이패드 연결:</strong> 컴퓨터의 아이패드 연결 버튼을 누르고 QR 코드를 스캔합니다. 두 기기의 6자리 번호가 같으면 컴퓨터에서 연결을 허용합니다.</li><li><strong>다른 반과 함께:</strong> 참가 주소 복사를 눌러 공유하세요. 참가자는 주소를 열고 반 · 팀, 개인, 참관 중 하나를 고른 뒤 이름을 입력하고 참가하기를 누릅니다. 참가 현황에서 이름과 접속 상태를 확인할 수 있고, 개인은 자동으로 점수판에 등록됩니다.</li><li><strong>제시어 확인:</strong> 시작 전 아이패드의 제시어 설정에서 전체 랜덤 또는 여러 분류를 고릅니다. 기본만, 내 제시어만, 번갈아 출제 중 선택하고 저장한 뒤 제시어 보기를 누릅니다. 내 단어는 줄바꿈이나 쉼표로 추가합니다. 설정을 시작 전에 저장하면 이번 문제부터, 진행 중에 저장하면 다음 문제부터 적용됩니다.</li><li><strong>그림과 정답:</strong> 전자칠판에 첫 선을 그리거나 문제 시작을 누르면 점수 시간이 시작됩니다. 정답이 나오면 아이패드에서 맞힌 개인이나 팀을 선택하세요. 점수를 더하고 그림을 지운 뒤 다음 제시어를 바로 준비합니다. 새 제시어는 제시어 보기로 확인하고 첫 선을 그릴 때 새 시간이 시작됩니다. 100점부터 10초마다 10점씩 줄어들며 최소 10점이 자동으로 더해집니다. 잠시 멈춤을 누르면 시간과 점수 감소가 함께 멈춥니다.</li><li><strong>색과 저장:</strong> 기본 16색이나 직접 고른 색을 사용합니다. 오른쪽 버튼은 누르는 동안 지우개로 쓰며, PNG 저장으로 흰 배경 그림 파일을 받습니다. 자동으로 넘어간 뒤에도 직전 그림 저장으로 이전 그림을 받을 수 있습니다.</li><li><strong>게임 종료:</strong> 최종 순위와 시상 화면을 모두에게 표시합니다. 게임 계속하기로 돌아오거나 명단을 유지한 새 게임을 시작할 수 있습니다.</li><li><strong>잘못 눌렀다면:</strong> 새 문제의 첫 선을 그리기 전까지 직전 정답 취소로 돌아갈 수 있습니다. 이전 점수를 취소하고 그림과 제시어를 복원합니다. 시간은 멈춘 상태이며 계속을 누른 뒤 정답자를 직접 선택합니다. 정답 없이 문제를 바꾸려면 제시어 넘기기를 누릅니다.</li></ol><div class="notice">컴퓨터 화면을 전자칠판에 복제해도 제시어는 나오지 않습니다. 아이패드 자체는 화면 공유하지 마세요. 제시어는 30초 뒤, 앱 전환·화면 잠금·연결 끊김 때 자동으로 가려집니다.</div><p class="help-text">${esc(CONNECTION_HELP)} 컴퓨터 그림판과 수동 점수 기능은 연결 없이도 사용할 수 있습니다.</p><p class="help-text">${esc(RELAY_NOTICE)}</p>`,button('close-dialog','알겠어요','primary'),'help');
 }
 function requestNext() {
   const current=isController?remoteState:state;
@@ -6938,6 +7817,7 @@ async function handleAction(action,el) {
     case 'draw-redo':draw.redo();break;
     case 'clear-drawing':draw.clear();break;
     case 'save-drawing':await saveDrawingPNG();break;
+    case 'save-previous-drawing':await saveDrawingPNG(true);break;
     case 'timer':if(isController)sendCommand('timer');else{toggleClock();changed();}break;
     case 'timer-reset':if(isController)sendCommand('timer-reset');else{resetClock();changed();}break;
     case 'score-tab':scoreTab=el.dataset.type;renderBoard();break;
@@ -6945,10 +7825,17 @@ async function handleAction(action,el) {
     case 'manual-target-tab':showManualWinner(el.dataset.type);break;
     case 'manual-winner':showManualWinner();break;
     case 'award':
-      if(isController) { hideSecret(); sendCommand('award',{targetType:el.dataset.type,targetId:el.dataset.id,guessId:el.dataset.guessId}); }
-      else { applyBoardAction('award',{targetType:el.dataset.type,targetId:el.dataset.id,guessId:el.dataset.guessId,roundId:state.round.id,requestId:makeDrawId('request')}); if(dialog.dataset.kind==='manual')closeDialog(); }
+      if(isController) { hideSecret(); sendCommand('award-next',{targetType:el.dataset.type,targetId:el.dataset.id,guessId:el.dataset.guessId},()=>toast('정답 점수를 더하고 다음 문제를 준비했습니다. 제시어 보기로 확인하세요.')); }
+      else { applyBoardAction('award-next',{targetType:el.dataset.type,targetId:el.dataset.id,guessId:el.dataset.guessId,roundId:state.round.id,requestId:makeDrawId('request')}); if(dialog.dataset.kind==='manual')closeDialog();toast('정답 점수를 더하고 다음 문제를 준비했습니다.'); }
       break;
-    case 'undo-winner':if(isController){autoJudgePausedRound=remoteState?.round.id||'';sendCommand('undo',{expectedWinnerId:remoteState?.round.winner?.eventId||''},()=>toast('이번 문제의 자동 판정을 멈췄습니다. 정답자를 직접 다시 선택해 주세요.'));}else{state=undoWinner(state);changed();}break;
+    case 'undo-winner':
+      if(isController){
+        hideSecret();autoJudgePausedRound=remoteState?.round.id||'';
+        if(!remoteState?.round.winner&&remoteLastResult?.canUndo)sendCommand('undo-auto',{expectedWinnerId:remoteLastResult.eventId},()=>toast('직전 그림과 제시어로 돌아갔습니다. 계속을 누른 뒤 정답자를 직접 선택해 주세요.'));
+        else sendCommand('undo',{expectedWinnerId:remoteState?.round.winner?.eventId||''},()=>toast('이번 문제의 자동 판정을 멈췄습니다. 정답자를 직접 다시 선택해 주세요.'));
+      }else if(!state.round.winner&&canUndoAutoAdvance()){applyBoardAction('undo-auto',{expectedWinnerId:lastAutoAdvance.round.winner.eventId});toast('직전 정답을 취소했습니다. 계속을 눌러 문제를 이어가세요.');}
+      else{state=undoWinner(state);changed();}
+      break;
     case 'adjust':state=adjustScore(state,{type:el.dataset.type,id:el.dataset.id,delta:Number(el.dataset.delta)});changed();break;
     case 'next':requestNext();break;
     case 'confirm-next':performNext();break;
@@ -6958,7 +7845,7 @@ async function handleAction(action,el) {
     case 'reroll-word':replacePrompt(false);break;
     case 'export-scores':exportScores();break;
     case 'new-game':confirmDialog('새 게임을 시작할까요?','그림퀴즈 누적 점수를 0점으로 만들고 첫 문제부터 시작합니다. 참가자 명단과 인물퀴즈 점수는 유지됩니다.','confirm-new-game','새 게임 시작');break;
-    case 'confirm-new-game':state={...createDrawState(),teams:state.teams,people:state.people,settings:state.settings};preparedRound='';guesses=[];guessSequence=0;guessRequests.clear();teamGuessTimes.clear();processedCommands.clear();draw.clear();resetClock();changed();broadcastDrawing({kind:'drawing',op:'snapshot',revision:drawingRevision,strokes:[]});sendGuesses();closeDialog();break;
+    case 'confirm-new-game':state={...createDrawState(),teams:state.teams,people:state.people,settings:state.settings};lastAutoAdvance=null;lastCompletedDrawing=null;restorePromptFrom='';preparedRound='';guesses=[];guessSequence=0;guessRequests.clear();teamGuessTimes.clear();processedCommands.clear();draw.clear();resetClock();changed();broadcastDrawing({kind:'drawing',op:'snapshot',revision:drawingRevision,strokes:[]});sendGuesses();closeDialog();break;
   }
 }
 document.addEventListener('click',event=>{
@@ -6974,11 +7861,11 @@ document.addEventListener('submit',event=>{
     if(event.target.id==='roster-form')saveRoster(event.target);
     if(['quick-roster-form','roster-team-form','roster-person-form'].includes(event.target.id))addNamesImmediately(event.target);
     if(event.target.id==='add-teams-form')saveAddedTeams(event.target);
-    if(event.target.id==='word-form'){saveWordPreferences();closeDialog();toast('다음 문제부터 새 제시어 설정을 사용합니다.');}
+    if(event.target.id==='word-form')saveAndPrepareWords();
     if(event.target.id==='join-form'){boardId=$('#board-code').value.trim().toLowerCase();const nextHash=`#control=${encodeURIComponent(boardId)}`;if(location.hash===nextHash)startControllerLink();else location.hash=nextHash;}
   } catch(error){if(event.target.id==='add-teams-form')showTeamAddError(error.message);else toast(error.message);}
 });
-document.addEventListener('input',event=>{if(event.target.id==='team-add-names')updateTeamAddPreview();if(event.target.id==='custom-pen-color'&&!isController&&!isAudience&&!state.endedAt)handleAction('color',{dataset:{color:event.target.value}});});
+document.addEventListener('input',event=>{if(event.target.id==='custom-words')updateWordSettingsUI();if(event.target.id==='team-add-names')updateTeamAddPreview();if(event.target.id==='custom-pen-color'&&!isController&&!isAudience&&!state.endedAt)handleAction('color',{dataset:{color:event.target.value}});});
 document.addEventListener('keydown',event=>{
   if(isController||isAudience||state.endedAt||dialog.open||['INPUT','TEXTAREA','SELECT','BUTTON'].includes(event.target.tagName))return;
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'){event.preventDefault();event.shiftKey?draw.redo():draw.undo();}
@@ -6992,7 +7879,7 @@ window.addEventListener('blur',()=>{if(isController)hideSecret();});
 window.addEventListener('pagehide',()=>{if(isController)hideSecret();else saveDrawing();});
 window.addEventListener('hashchange',()=>location.reload());
 $('#pen-width').addEventListener('input',event=>{draw.setWidth(Number(event.target.value));$('#width-value').textContent=event.target.value;});
-document.addEventListener('change',event=>{if(event.target.id==='invite-role')updateInvite();if(!isController&&!isAudience&&event.target.dataset.rosterField){try{updateNameImmediately(event.target);}catch(error){toast(error.message);}}});
+document.addEventListener('change',event=>{if(event.target.name==='wordCategory'){if(event.target.value==='all'&&event.target.checked)$$('input[name="wordCategory"]').forEach(el=>{if(el.value!=='all')el.checked=false;});else if(event.target.value!=='all'&&event.target.checked)$('#word-all').checked=false;updateWordSettingsUI();}if(event.target.name==='promptMode')updateWordSettingsUI();if(event.target.id==='invite-role')updateInvite();if(!isController&&!isAudience&&event.target.dataset.rosterField){try{updateNameImmediately(event.target);}catch(error){toast(error.message);}}});
 
 if(isAudience){
   initAudience({boardId:hash.get('join')||hash.get('watch')||hash.get('team'),role:hash.has('team')?'team':'spectator',teamId:hash.get('id')||'',join:hash.has('join')});
@@ -7009,7 +7896,7 @@ if(isAudience){
 }
 $('#loading').hidden=true;
 setInterval(()=>{
-  if(!isController&&!isAudience){if((link?.connected||link?.audience?.length)&&Date.now()-lastPulse>2000){lastPulse=Date.now();sendBoardState();}}
+  if(!isController&&!isAudience){if((link?.connected||link?.audience?.length)&&Date.now()-lastPulse>2000){lastPulse=Date.now();updateAudienceCount();sendBoardState();}}
   renderClock();
 },250);
 
