@@ -120,7 +120,7 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: 0
 .width-control input[type="range"] { width: 85px; min-width: 60px; height: 44px; accent-color: var(--blue); cursor: pointer; }
 .width-control output, .width-control span { min-width: 22px; font-size: 13px; color: #6e819e; font-variant-numeric: tabular-nums; }
 .board-toolbar .check-row { min-height: 44px; align-items: center; margin: 0 0 0 auto; font-size: 13px; }
-.prompt-hint { display: block; flex: 0 0 auto; align-self: flex-start; width: fit-content; max-width: calc(100% - 32px); margin: 8px 16px; padding: 7px 13px; border: 1px solid #ead7a0; border-radius: 9px; background: #fff7df; color: #795b1c; font-size: clamp(16px, 1.4vw, 21px); font-weight: 750; line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; }
+.prompt-hint { display: block; flex: 0 0 auto; align-self: center; width: fit-content; max-width: calc(100% - 32px); margin: 8px auto; padding: 8px 22px; border: 1px solid #dce7fa; border-radius: 13px; background: #edf3ff; color: #31578f; text-align: center; font-size: clamp(16px, 1.4vw, 21px); font-weight: 750; line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; }
 .draw-stage { position: relative; width: 100%; min-height: 400px; aspect-ratio: 16 / 9; overflow: hidden; isolation: isolate; background: white; touch-action: none; }
 .drawing-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .drawing-canvas.is-eraser { cursor: cell; }
@@ -740,7 +740,7 @@ body.modal-open { overflow: hidden; }
     overflow: hidden;
     background: #edf1f7;
   }
-  body.board-focus #board-view .prompt-hint { flex: 0 0 auto; max-width: calc(100% - 16px); margin: 5px 8px; padding: 6px 12px; font-size: clamp(15px, 1.5vw, 22px); }
+  body.board-focus #board-view .prompt-hint { flex: 0 0 auto; max-width: calc(100% - 16px); margin: 5px auto; padding: 6px 20px; font-size: clamp(15px, 1.5vw, 22px); }
   body.board-focus #draw-stage { flex-shrink: 0; min-height: 0 !important; max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; }
   body.board-focus #board-view .board-bottom { flex: 0 0 auto; justify-content: flex-end; gap: 4px; min-height: 0; padding: 5px 8px; }
   body.board-focus #board-view .drawing-notes { display: none; }
@@ -982,7 +982,7 @@ body.modal-open { overflow: hidden; }
       <p class="help-text">진행 중인 제시어와 내 단어 목록은 이 아이패드에만 보관합니다. 힌트를 켜면 시간이 얼마 남지 않았을 때 주제·글자 수가, 정답을 확정하면 직전 정답이 그림판에 표시됩니다. 앱을 잠시 벗어나면 제시어가 자동으로 가려집니다.</p>
     </div>
   </main>
-  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.16 중복 없는 제시어 · 정답 공개 · 시간 힌트</p>
+  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.16 중앙 힌트 표시 · 정답 공개 · 중복 없는 제시어</p>
 </div>
 <dialog class="modal" id="app-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
@@ -7787,7 +7787,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;'
 const STORE = 'gureo-classroom.v1';
 const DRAWING_STORE = 'gureo-drawing.v1';
 const WORD_STORE = 'gureo-private-words.v1';
-const LINK_VERSION = '20261216-2';
+const LINK_VERSION = '20261216-3';
 const SCORE_RULE = '100점에서 시작 · 10초마다 10점 감소 · 최소 10점';
 const CONNECTION_HELP = '컴퓨터와 아이패드에서 이 사이트를 열고 인터넷에 연결해 주세요. 잠시 끊기면 같은 기기로 자동 재접속합니다.';
 const RELAY_NOTICE = '연결 서버는 그림·점수·제출 답안·힌트 정보와 정답으로 확정한 직전 제시어를 잠시 전달합니다. 진행 중인 제시어와 내 단어 목록은 아이패드에만 보관합니다.';
