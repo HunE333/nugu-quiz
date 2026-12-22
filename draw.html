@@ -120,7 +120,14 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; flex: 0
 .width-control input[type="range"] { width: 85px; min-width: 60px; height: 44px; accent-color: var(--blue); cursor: pointer; }
 .width-control output, .width-control span { min-width: 22px; font-size: 13px; color: #6e819e; font-variant-numeric: tabular-nums; }
 .board-toolbar .check-row { min-height: 44px; align-items: center; margin: 0 0 0 auto; font-size: 13px; }
-.prompt-hint { display: block; flex: 0 0 auto; align-self: center; width: fit-content; max-width: calc(100% - 32px); margin: 8px auto; padding: 8px 22px; border: 1px solid #dce7fa; border-radius: 13px; background: #edf3ff; color: #31578f; text-align: center; font-size: clamp(16px, 1.4vw, 21px); font-weight: 750; line-height: 1.45; overflow-wrap: anywhere; pointer-events: none; }
+/* Keep the canvas and pointer mapping stationary at the countdown threshold. */
+.hint-slot { display: flex; align-items: center; justify-content: center; flex: none; height: 46px; min-width: 0; pointer-events: none; }
+.prompt-hint { min-width: 0; max-width: calc(100% - 12px); padding: 4px 16px; border: 1px solid #dce7fa; border-radius: 13px; background: #edf3ff; color: #31578f; text-align: center; font-size: clamp(16px, 1.4vw, 21px); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+@media (max-width: 500px) { .prompt-hint { padding: 2px 6px; font-size: 15px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .prompt-hint { animation: hint-appear 180ms ease-out; }
+  @keyframes hint-appear { from { opacity: 0; } to { opacity: 1; } }
+}
 .draw-stage { position: relative; width: 100%; min-height: 400px; aspect-ratio: 16 / 9; overflow: hidden; isolation: isolate; background: white; touch-action: none; }
 .drawing-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .drawing-canvas.is-eraser { cursor: cell; }
@@ -740,7 +747,8 @@ body.modal-open { overflow: hidden; }
     overflow: hidden;
     background: #edf1f7;
   }
-  body.board-focus #board-view .prompt-hint { flex: 0 0 auto; max-width: calc(100% - 16px); margin: 5px auto; padding: 6px 20px; font-size: clamp(15px, 1.5vw, 22px); }
+  body.board-focus #board-view .hint-slot { height: 38px; }
+  body.board-focus #board-view .prompt-hint { padding: 2px 12px; font-size: clamp(15px, 1.5vw, 22px); }
   body.board-focus #draw-stage { flex-shrink: 0; min-height: 0 !important; max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; }
   body.board-focus #board-view .board-bottom { flex: 0 0 auto; justify-content: flex-end; gap: 4px; min-height: 0; padding: 5px 8px; }
   body.board-focus #board-view .drawing-notes { display: none; }
@@ -916,7 +924,7 @@ body.modal-open { overflow: hidden; }
           </div>
           <div class="tool-group" id="color-palette" role="group" aria-label="펜 색상"></div>
         </div>
-        <div class="prompt-hint hidden" id="board-hint" role="status" aria-live="polite" hidden></div>
+        <div class="hint-slot"><div class="prompt-hint hidden" id="board-hint" role="status" aria-live="polite" hidden></div></div>
         <div class="board-canvas-slot"><div class="draw-stage" id="draw-stage">
           <canvas class="drawing-canvas" id="drawing-canvas" aria-label="펜이나 손가락으로 그림을 그리는 영역"></canvas>
           <div class="canvas-empty" id="canvas-empty"><span data-icon="pen"></span><strong>어떤 그림이 나타날까요?</strong><p>제시어를 확인한 출제자가 여기에 그려 주세요.</p></div>
@@ -982,7 +990,7 @@ body.modal-open { overflow: hidden; }
       <p class="help-text">진행 중인 제시어와 내 단어 목록은 이 아이패드에만 보관합니다. 힌트를 켜면 시간이 얼마 남지 않았을 때 주제·글자 수가, 정답을 확정하면 직전 정답이 그림판에 표시됩니다. 앱을 잠시 벗어나면 제시어가 자동으로 가려집니다.</p>
     </div>
   </main>
-  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.21 제시어 확장 · 무작위 혼합 · 중앙 힌트</p>
+  <p class="help-text" style="text-align:center;margin:24px 0 8px">2026.12.23 그림판 고정 · 속담 확장</p>
 </div>
 <dialog class="modal" id="app-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
@@ -4313,6 +4321,37 @@ const WORD_CATEGORIES = [
       "싼 게 비지떡", "아는 길도 물어 가라", "열 길 물속은 알아도 한 길 사람 속은 모른다", "열 번 찍어 안 넘어가는 나무 없다", "옷이 날개다", "우물에 가 숭늉 찾는다",
       "웃는 얼굴에 침 못 뱉는다", "자라 보고 놀란 가슴 솥뚜껑 보고 놀란다", "작은 고추가 맵다", "쥐구멍에도 볕 들 날 있다", "천 리 길도 한 걸음부터", "하늘의 별 따기",
       "하늘이 무너져도 솟아날 구멍이 있다", "호랑이도 제 말 하면 온다", "호랑이에게 물려 가도 정신만 차리면 산다", "호미로 막을 것을 가래로 막는다",
+      "가까운 이웃이 먼 친척보다 낫다", "가는 떡이 커야 오는 떡이 크다", "가랑잎이 솔잎더러 바스락거린다고 한다", "가루는 칠수록 고와지고 말은 할수록 거칠어진다",
+      "가뭄에 콩 나듯", "갈수록 태산", "감나무 밑에 누워서 홍시 떨어지기를 기다린다", "같은 값이면 다홍치마",
+      "개똥도 약에 쓰려면 없다", "개밥에 도토리", "개 팔자가 상팔자", "개구리도 움츠려야 뛴다",
+      "걷기도 전에 뛰려고 한다", "겉 다르고 속 다르다", "고기는 씹어야 맛이요 말은 해야 맛이라", "고양이 쥐 생각한다",
+      "곳간에서 인심 난다", "공자 앞에서 문자 쓴다", "굴러온 돌이 박힌 돌 뺀다", "귀에 걸면 귀걸이 코에 걸면 코걸이",
+      "긁어 부스럼", "기와 한 장 아끼다가 대들보 썩힌다", "길고 짧은 것은 대어 보아야 안다", "까마귀 날자 배 떨어진다",
+      "까마귀도 제 새끼는 예쁘다", "꿩 구워 먹은 소식", "꿩 잡는 게 매다", "남의 잔치에 감 놓아라 배 놓아라 한다",
+      "남의 집 불구경하듯 한다", "내 코가 석 자", "노루가 제 방귀에 놀란다", "놓친 고기가 더 크다",
+      "눈 감으면 코 베어 간다", "다람쥐 쳇바퀴 돌듯", "달면 삼키고 쓰면 뱉는다", "달걀로 바위 치기",
+      "도둑이 매를 든다", "도토리 키 재기", "독 안에 든 쥐", "두 마리 토끼를 잡으려다 한 마리도 못 잡는다",
+      "들어갈 때 다르고 나올 때 다르다", "떡 본 김에 제사 지낸다", "떡 줄 사람은 생각도 않는데 김칫국부터 마신다", "똥 묻은 개가 겨 묻은 개 나무란다",
+      "뚝배기보다 장맛이 좋다", "뛰어 봤자 벼룩", "말이 씨가 된다", "매도 먼저 맞는 놈이 낫다",
+      "모기 보고 칼 빼기", "모난 돌이 정 맞는다", "모로 가도 서울만 가면 된다", "목구멍이 포도청",
+      "못된 송아지 엉덩이에 뿔 난다", "물에 빠진 사람은 지푸라기라도 잡는다", "물에 빠진 놈 건져 놓으니까 내 봇짐 내라 한다", "물은 건너 보아야 알고 사람은 지내 보아야 안다",
+      "미꾸라지 한 마리가 온 웅덩이를 흐려 놓는다", "미운 아이 떡 하나 더 준다", "밑 빠진 독에 물 붓기", "바늘구멍으로 하늘 보기",
+      "발 없는 말이 천 리 간다", "배 먹고 이 닦기", "백 번 듣는 것이 한 번 보는 것만 못하다", "뱁새가 황새를 따라가면 다리가 찢어진다",
+      "벼룩도 낯짝이 있다", "벼룩의 간을 내먹는다", "병 주고 약 준다", "보기 좋은 떡이 먹기도 좋다",
+      "부뚜막의 소금도 집어넣어야 짜다", "불난 집에 부채질한다", "비 온 뒤에 땅이 굳어진다", "빛 좋은 개살구",
+      "사촌이 땅을 사면 배가 아프다", "산 입에 거미줄 치랴", "새우로 고래를 낚는다", "서투른 목수가 연장 탓한다",
+      "세월이 약이다", "소 닭 보듯 한다", "소문난 잔치에 먹을 것 없다", "소 뒷걸음질 치다 쥐 잡는다",
+      "소도 언덕이 있어야 비빈다", "손바닥으로 하늘을 가린다", "손뼉도 마주쳐야 소리가 난다", "수염이 석 자라도 먹어야 양반이다",
+      "시작이 반이다", "십 년이면 강산도 변한다", "아니 땐 굴뚝에 연기 날까", "아닌 밤중에 홍두깨",
+      "아랫돌 빼서 윗돌 괴기", "아무리 바빠도 바늘허리 매어 쓰지 못한다", "앉아서 주고 서서 받는다", "얌전한 고양이 부뚜막에 먼저 올라간다",
+      "어물전 망신은 꼴뚜기가 시킨다", "엎드려 절 받기", "엎친 데 덮친다", "열 손가락 깨물어 안 아픈 손가락 없다",
+      "열 사람이 한 술씩 보태면 한 사람 먹을 밥이 된다", "오뉴월 감기는 개도 안 걸린다", "오르지 못할 나무는 쳐다보지도 마라", "옷은 새 옷이 좋고 사람은 옛사람이 좋다",
+      "우물을 파도 한 우물을 파라", "울며 겨자 먹기", "울지 않는 아이 젖 주랴", "윗물이 맑아야 아랫물이 맑다",
+      "이 없으면 잇몸으로 산다", "재주는 곰이 넘고 돈은 주인이 받는다", "제 눈에 안경", "종로에서 뺨 맞고 한강에서 눈 흘긴다",
+      "좋은 약은 입에 쓰다", "죽 쑤어 개 준다", "지렁이도 밟으면 꿈틀한다", "짚신도 짝이 있다",
+      "찬물도 위아래가 있다", "참새가 방앗간을 그냥 지나랴", "참새 잡으려다 초가삼간 태운다", "콩으로 메주를 쑨다 해도 곧이듣지 않는다",
+      "콩 한 쪽도 나누어 먹는다", "하룻강아지 범 무서운 줄 모른다", "한술 밥에 배부르랴", "호랑이 굴에 가야 호랑이 새끼를 잡는다",
+      "호랑이는 죽어서 가죽을 남기고 사람은 죽어서 이름을 남긴다", "호박이 넝쿨째로 굴러떨어졌다", "호박에 줄 긋는다고 수박 되나", "흐르는 물은 썩지 않는다",
     ],
   },
   {
@@ -5012,8 +5051,14 @@ function shouldShowPromptHint(state, remainingMs) {
 }
 
 /** Timer pulses reuse the same DOM. All received category text stays plain text. */
-function renderPromptHint(node, value) {
+function renderPromptHint(node, value, settings) {
   if (!node) return;
+  // Reserve space from setup onwards. Clearing a stale hint must not resize the canvas.
+  const slot = node.parentElement;
+  if (settings && slot?.classList.contains('hint-slot')) {
+    const disabled = settings.showHints === false || settings.timerSeconds === 0;
+    if (slot.hidden !== disabled) slot.hidden = disabled;
+  }
   const hint = normalizePromptHint(value);
   const signature = hint ? JSON.stringify([hint.category, hint.letterCount]) : '';
   if (hintViews.get(node) === signature) return;
@@ -7470,7 +7515,7 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
       <div>
         <section class="board-card" aria-label="출제 교실의 그림">
           <div class="board-toolbar"><strong>출제 교실의 그림</strong><span id="audience-drawing-status" class="audience-note">그림을 받으면 여기에 표시됩니다.</span></div>
-          <div id="audience-hint" class="prompt-hint hidden" role="status" aria-live="polite" hidden></div>
+          <div class="hint-slot"><div id="audience-hint" class="prompt-hint hidden" role="status" aria-live="polite" hidden></div></div>
           <div class="draw-stage audience-stage"><canvas id="audience-canvas" class="drawing-canvas audience-canvas" aria-label="보기 전용 그림판"></canvas><div id="audience-canvas-empty" class="canvas-empty"><strong>어떤 그림이 나타날까요?</strong><p>출제 교실에서 그리는 그림이 여기에 보여요.</p></div><div id="audience-winner" class="winner-banner hidden" role="status" aria-live="polite"></div></div>
           <div class="board-bottom"><p id="audience-view-note" class="audience-note">참가 정보를 입력하는 동안에도 그림은 실시간으로 보여요.</p></div>
         </section>
@@ -7857,7 +7902,7 @@ function initAudience({ boardId, role = 'spectator', teamId = '', join = false }
   function renderAudienceHint(remainingMs) {
     const currentScope = currentState ? drawingKey(currentState.sessionId, currentState.round.id) : '';
     const visible = stateRevision >= 0 && promptHintScope === currentScope && drawingMatchesState() && shouldShowPromptHint(currentState, remainingMs);
-    renderPromptHint($('#audience-hint'), visible ? promptHint : null);
+    renderPromptHint($('#audience-hint'), visible ? promptHint : null, currentState?.settings);
   }
   function applyPreview(message) {
     const frameSeq = validRevision(message.frameSeq) ? message.frameSeq : -1;
@@ -8143,7 +8188,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;'
 const STORE = 'gureo-classroom.v1';
 const DRAWING_STORE = 'gureo-drawing.v1';
 const WORD_STORE = 'gureo-private-words.v1';
-const LINK_VERSION = '20261221-1';
+const LINK_VERSION = '20261223-1';
 const SCORE_RULE = '100점에서 시작 · 10초마다 10점 감소 · 최소 10점';
 const CONNECTION_HELP = '컴퓨터와 아이패드에서 이 사이트를 열고 인터넷에 연결해 주세요. 잠시 끊기면 같은 기기로 자동 재접속합니다.';
 const RELAY_NOTICE = '연결 서버는 그림·점수·제출 답안·힌트 정보와 정답으로 확정한 직전 제시어를 잠시 전달합니다. 진행 중인 제시어와 내 단어 목록은 아이패드에만 보관합니다.';
@@ -8500,7 +8545,7 @@ function renderClock() {
   renderRoundFeedback();
   if(!isController){
     const hint=roundHintSnapshot(),key=JSON.stringify(hint);
-    renderPromptHint($('#board-hint'),hint);
+    renderPromptHint($('#board-hint'),hint,activeState.settings);
     // Publish the threshold crossing once, without waiting for the heartbeat
     // and without adding work to drawing previews or pointer moves.
     if(key!==lastHintBroadcastKey){lastHintBroadcastKey=key;sendBoardState();}
